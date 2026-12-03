@@ -27,7 +27,7 @@ export const CALENDARS_SETTING: ChoiceListSetting = {
 
 export const googleCalendarService = (ctx: IntegrationContext) =>
 	createGoogleCalendarService(
-		createGoogleCalendarApi(ctx.accessToken),
+		createGoogleCalendarApi(ctx.connection),
 		undefined,
 		{
 			calendarIds: stringListSetting(ctx.settings, CALENDARS_SETTING),
@@ -50,9 +50,9 @@ export const googleCalendarBackend: IntegrationBackend = {
 
 	createOAuthProvider: createGoogleCalendarOAuth,
 
-	async describeAccount({ accessToken }) {
+	async describeAccount({ connection }) {
 		const calendar =
-			await createGoogleCalendarApi(accessToken).primaryCalendar();
+			await createGoogleCalendarApi(connection).primaryCalendar();
 		return { label: calendar.id, meta: { email: calendar.id } };
 	},
 

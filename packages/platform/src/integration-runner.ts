@@ -30,7 +30,7 @@ export async function withIntegration<T>(
 		}
 		const prefs = preferences.get();
 		const ctx: IntegrationContext = {
-			...(await services.tokenManager.getContext(integration)),
+			...(await services.connectionContext(integration)),
 			// The user's current rules and settings travel with every request.
 			rules: { attention: prefs.attentionRules, waiting: prefs.waitingRules },
 			settings: integrationSettingsFor(integration, prefs),

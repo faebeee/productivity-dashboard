@@ -20,7 +20,6 @@ export function createSentryOAuth(
 ): OAuthProvider {
 	return createOAuth2Provider({
 		authorizationEndpoint: `${SENTRY_BASE_URL}/oauth/authorize/`,
-		tokenEndpoint: `${SENTRY_BASE_URL}/oauth/token/`,
 		credentials,
 		redirectUri,
 		scopes: SENTRY_SCOPES,

@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import type { FetchFn } from "../host";
+import { describe, expect, it } from "vitest";
 import { createMicrosoftOAuth } from "./microsoft";
-import { createOAuth2Provider } from "./oauth2-client";
 
 const REDIRECT = "http://localhost:47390/oauth/microsoft/callback";
 
@@ -24,23 +22,16 @@ describe("Microsoft OAuth", () => {
 });
 
 describe("public clients", () => {
-	it("never send a client secret when there is none", async () => {
-		const fetch = vi.fn<FetchFn>(
-			async () =>
-				new Response(JSON.stringify({ access_token: "a", expires_in: 3600 })),
+	it("never hand a client secret to the vault, even if one was stored", () => {
+		const { tokenRequest } = createMicrosoftOAuth(
+			{ clientId: "app-1", clientSecret: "left-over" },
+			REDIRECT,
+			[],
 		);
-		await createOAuth2Provider({
-			authorizationEndpoint: "https://auth.example.com/authorize",
-			tokenEndpoint: "https://auth.example.com/token",
-			credentials: { clientId: "app-1", clientSecret: "" },
-			redirectUri: REDIRECT,
-			scopes: [],
-			pkce: true,
-			fetch,
-		}).exchangeCode({ code: "c", codeVerifier: "v" });
-		const form = new URLSearchParams(String(fetch.mock.calls[0]?.[1]?.body));
-		expect(form.get("client_id")).toBe("app-1");
-		expect(form.has("client_secret")).toBe(false);
-		expect(form.get("code_verifier")).toBe("v");
+		expect(tokenRequest.credentials).toEqual({
+			clientId: "app-1",
+			clientSecret: "",
+		});
+		expect(tokenRequest.pkce).toBe(true);
 	});
 });

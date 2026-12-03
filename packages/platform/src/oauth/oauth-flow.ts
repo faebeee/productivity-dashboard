@@ -4,13 +4,14 @@ import type {
 } from "@dashboard/core/integration";
 import type { OAuthProvider } from "@dashboard/core/oauth";
 import { randomToken } from "../encoding";
-import { BrowserAuthError } from "../host";
+import { BrowserAuthError, type TokenVault } from "../host";
 import type { ConnectionRepository } from "../repositories/connection-repository";
 
 /**
  * OAuth for a desktop app (RFC 8252): the system browser does the login and
  * the provider redirects to a loopback listener on 127.0.0.1. State and the
- * PKCE verifier never leave this function, so no cookies are needed.
+ * PKCE verifier never leave this function, so no cookies are needed. The
+ * token vault exchanges the code, so the tokens never reach this code.
  */
 
 export type ConnectErrorCode =
@@ -42,8 +43,9 @@ export async function connectIntegration(input: {
 	provider: OAuthProvider;
 	authorize: BrowserAuthorizer;
 	connections: ConnectionRepository;
+	vault: TokenVault;
 }): Promise<AccountInfo> {
-	const { integration, provider } = input;
+	const { integration, provider, vault } = input;
 	const state = randomToken();
 	const codeVerifier = randomToken();
 	const url = await provider.createAuthorizationUrl({ state, codeVerifier });
@@ -80,21 +82,37 @@ export async function connectIntegration(input: {
 		throw new ConnectError("invalid_state");
 	}
 
+	let exchanged: Awaited<ReturnType<TokenVault["exchangeCode"]>>;
 	try {
-		const tokens = await provider.exchangeCode({ code, codeVerifier });
+		exchanged = await vault.exchangeCode({
+			integrationId: integration.id,
+			code,
+			codeVerifier: provider.tokenRequest.pkce ? codeVerifier : null,
+			request: provider.tokenRequest,
+		});
+	} catch (cause) {
+		console.error(`[oauth] ${integration.id} code exchange failed`, cause);
+		throw new ConnectError("exchange_failed", (cause as Error).message);
+	}
+
+	// The new tokens replace the current ones only once the account is read,
+	// so a failed reconnect keeps the old connection working.
+	try {
 		const account = await integration.describeAccount({
-			accessToken: tokens.accessToken,
+			connection: exchanged.connection,
 			meta: {},
 		});
+		await vault.commit(integration.id);
 		await input.connections.save({
 			integrationId: integration.id,
-			tokens,
+			scopes: exchanged.scopes,
 			accountLabel: account.label,
 			meta: account.meta ?? {},
 		});
 		return account;
 	} catch (cause) {
-		console.error(`[oauth] ${integration.id} code exchange failed`, cause);
+		await vault.discard(integration.id).catch(() => {});
+		console.error(`[oauth] ${integration.id} account lookup failed`, cause);
 		throw new ConnectError("exchange_failed", (cause as Error).message);
 	}
 }

@@ -83,6 +83,7 @@ export async function connectIntegration(integrationId: string): Promise<void> {
 		provider,
 		authorize: (url) => services.authorizeInBrowser(integration, url),
 		connections: services.connections,
+		vault: services.tokenVault,
 	});
 	// Possibly another account: never show the previous one's cached data.
 	await services.httpCache.clear(integrationId);
@@ -98,6 +99,7 @@ export async function disconnectIntegration(
 	integrationId: string,
 ): Promise<void> {
 	const services = await getServices();
+	await services.tokenVault.remove(integrationId);
 	await services.connections.delete(integrationId);
 	await services.httpCache.clear(integrationId);
 	syncStatus.reset(integrationId);

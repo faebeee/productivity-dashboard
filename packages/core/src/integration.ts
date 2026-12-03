@@ -104,7 +104,11 @@ export interface IntegrationOverview {
 
 /** What a connected integration needs to call its provider API. */
 export interface IntegrationContext {
-	accessToken: string;
+	/**
+	 * Names the account's tokens in the native token vault. API requests go
+	 * through the vault, which adds the token; code here never sees it.
+	 */
+	connection: string;
 	/** Integration-specific data captured at connect time (e.g. Jira cloudId). */
 	meta: Record<string, unknown>;
 	/** OAuth scopes granted to the token (to detect a needed reconnect). */

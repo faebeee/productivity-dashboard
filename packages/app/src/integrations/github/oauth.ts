@@ -13,7 +13,7 @@ export const GITHUB_OAUTH_CLIENT = {
 /**
  * GitHub OAuth App with PKCE. GitHub accepts any port for a registered
  * http://127.0.0.1 callback. OAuth App tokens don't expire, so the token
- * manager never calls refresh for them.
+ * vault never refreshes them.
  */
 export function createGitHubOAuth(
 	credentials: OAuthClientCredentials,
@@ -21,7 +21,6 @@ export function createGitHubOAuth(
 ): OAuthProvider {
 	return createOAuth2Provider({
 		authorizationEndpoint: "https://github.com/login/oauth/authorize",
-		tokenEndpoint: "https://github.com/login/oauth/access_token",
 		credentials,
 		redirectUri,
 		scopes: GITHUB_SCOPES,

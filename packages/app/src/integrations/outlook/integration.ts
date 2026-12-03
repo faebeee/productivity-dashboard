@@ -13,7 +13,7 @@ import { createOutlookService } from "./service";
 import { unansweredToWaiting } from "./waiting";
 
 export const outlookService = (ctx: IntegrationContext) =>
-	createOutlookService(createOutlookApi(ctx.accessToken));
+	createOutlookService(createOutlookApi(ctx.connection));
 
 const accountEmail = (ctx: IntegrationContext) =>
 	typeof ctx.meta.email === "string" ? ctx.meta.email : undefined;
@@ -26,8 +26,8 @@ export const outlookBackend: IntegrationBackend = {
 
 	createOAuthProvider: createOutlookOAuth,
 
-	async describeAccount({ accessToken }) {
-		const me = await createOutlookApi(accessToken).me();
+	async describeAccount({ connection }) {
+		const me = await createOutlookApi(connection).me();
 		const email = me.mail ?? me.userPrincipalName;
 		return { label: email, meta: { email } };
 	},

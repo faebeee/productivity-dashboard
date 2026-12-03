@@ -15,7 +15,7 @@ import {
 
 export const sentryService = (ctx: IntegrationContext) =>
 	createSentryService(
-		createSentryApi(ctx.accessToken),
+		createSentryApi(ctx.connection),
 		readSentryMeta(ctx.meta).organizations,
 	);
 
@@ -26,8 +26,8 @@ export const sentryBackend: IntegrationBackend = {
 
 	createOAuthProvider: createSentryOAuth,
 
-	async describeAccount({ accessToken }) {
-		const meta = await resolveSentryAccount(createSentryApi(accessToken));
+	async describeAccount({ connection }) {
+		const meta = await resolveSentryAccount(createSentryApi(connection));
 		return { label: accountLabel(meta), meta };
 	},
 

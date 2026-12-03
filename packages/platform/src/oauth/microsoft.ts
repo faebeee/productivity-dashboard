@@ -37,7 +37,6 @@ export function createMicrosoftOAuth(
 ): OAuthProvider {
 	return createOAuth2Provider({
 		authorizationEndpoint: `${AUTHORITY}/authorize`,
-		tokenEndpoint: `${AUTHORITY}/token`,
 		// Public client: never send a secret, even if one was stored.
 		credentials: { clientId: credentials.clientId, clientSecret: "" },
 		redirectUri,

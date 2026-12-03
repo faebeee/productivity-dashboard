@@ -4,6 +4,9 @@ import {
 	BrowserAuthError,
 	type BrowserAuthErrorKind,
 	type Host,
+	type TokenVault,
+	TokenVaultError,
+	type TokenVaultErrorKind,
 } from "@dashboard/platform/host";
 import { invoke } from "@tauri-apps/api/core";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
@@ -56,10 +59,93 @@ export function createTauriHost({ navigate }: TauriHostOptions): Host {
 			await invoke("oauth_cancel");
 		},
 
+		tokenVault: createTauriTokenVault(),
+
 		openExternal,
 
 		desktop: createTauriDesktopShell({ navigate, openExternal }),
 	};
+}
+
+/** The token vault in the Rust process, see src-tauri/src/vault.rs. */
+function createTauriTokenVault(): TokenVault {
+	const call = async <T>(command: string, args: Record<string, unknown>) => {
+		try {
+			return await invoke<T>(command, args);
+		} catch (cause) {
+			throw toTokenVaultError(cause);
+		}
+	};
+	const date = (ms: number | null) => (ms === null ? null : new Date(ms));
+
+	return {
+		async exchangeCode({ integrationId, code, codeVerifier, request }) {
+			const info = await call<{
+				connection: string;
+				scopes: string[];
+				expiresAt: number | null;
+			}>("vault_exchange_code", {
+				integration: integrationId,
+				client: request.credentials,
+				code,
+				codeVerifier,
+				redirectUri: request.redirectUri,
+				fallbackScopes: request.scopes,
+			});
+			return { ...info, expiresAt: date(info.expiresAt) };
+		},
+
+		commit: (integration) => call("vault_commit", { integration }),
+		discard: (integration) => call("vault_discard", { integration }),
+		remove: (integration) => call("vault_remove", { integration }),
+
+		importTokens: ({ integrationId, tokens, credentials }) =>
+			call("vault_import", {
+				integration: integrationId,
+				tokens: {
+					...tokens,
+					expiresAt: tokens.expiresAt?.getTime() ?? null,
+				},
+				client: credentials,
+			}),
+
+		async fetch(connection, input, init) {
+			const response = await call<{
+				status: number;
+				headers: [string, string][];
+				body: string;
+			}>("vault_request", {
+				connection,
+				url: String(input),
+				headers: [...new Headers(init?.headers).entries()],
+			});
+			// 204/304 responses can't carry a body.
+			const nullBody = [101, 204, 205, 304].includes(response.status);
+			return new Response(nullBody ? null : response.body, {
+				status: response.status,
+				headers: response.headers,
+			});
+		},
+	};
+}
+
+/** Rust serializes errors as `{ kind, message }`, see vault.rs. */
+function toTokenVaultError(cause: unknown): TokenVaultError {
+	const kinds: TokenVaultErrorKind[] = [
+		"not_connected",
+		"unauthorized",
+		"forbidden",
+		"network",
+		"storage",
+		"invalid",
+	];
+	if (typeof cause === "object" && cause !== null && "kind" in cause) {
+		const { kind, message } = cause as { kind: string; message?: string };
+		if (kinds.includes(kind as TokenVaultErrorKind)) {
+			return new TokenVaultError(kind as TokenVaultErrorKind, message ?? kind);
+		}
+	}
+	return new TokenVaultError("invalid", String(cause));
 }
 
 function createPluginSqlDriver(db: Database): SqlDriver {

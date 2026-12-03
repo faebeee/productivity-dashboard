@@ -1,10 +1,12 @@
-//! Native shell. Kept deliberately thin: all product logic (integrations,
-//! OAuth token handling, storage schema, what goes in the tray) lives in
-//! TypeScript under `src/`. Rust only provides what a webview can't do itself.
+//! Native shell. Kept deliberately thin: product logic (integrations,
+//! storage schema, what goes in the tray) lives in TypeScript under `src/`.
+//! Rust provides what a webview can't do itself, and holds the OAuth tokens
+//! so the webview never sees them (`vault.rs`).
 
 mod desktop;
 mod oauth_loopback;
 mod secrets;
+mod vault;
 
 use tauri_plugin_autostart::MacosLauncher;
 
@@ -23,6 +25,7 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_sql::Builder::new().build())
         .manage(oauth_loopback::LoopbackState::default())
+        .manage(vault::VaultState::new())
         .setup(|app| {
             desktop::setup_tray(app.handle())?;
             Ok(())
@@ -32,6 +35,12 @@ pub fn run() {
             secrets::encryption_key,
             oauth_loopback::oauth_authorize,
             oauth_loopback::oauth_cancel,
+            vault::vault_exchange_code,
+            vault::vault_commit,
+            vault::vault_discard,
+            vault::vault_remove,
+            vault::vault_import,
+            vault::vault_request,
             desktop::show_window,
             desktop::quit_app,
         ])

@@ -1,8 +1,12 @@
-import type { IntegrationBackend } from "@dashboard/core/integration";
+import type {
+	IntegrationBackend,
+	IntegrationContext,
+} from "@dashboard/core/integration";
 import type { OAuthProvider } from "@dashboard/core/oauth";
+import { IntegrationFailure } from "@dashboard/core/result";
 import { createAesGcmCipher } from "./crypto";
 import { createDatabase } from "./db/client";
-import { getHost, type Host } from "./host";
+import { getHost, type Host, type TokenVault } from "./host";
 import { setDefaultHttpCache } from "./http";
 import {
 	createHttpCache,
@@ -10,7 +14,6 @@ import {
 	type HttpCache,
 	layeredCacheStore,
 } from "./http-cache";
-import { createTokenManager, type TokenManager } from "./oauth/token-manager";
 import {
 	type AiSummaryRepository,
 	createDrizzleAiSummaryRepository,
@@ -83,7 +86,15 @@ export interface Services {
 	streamDismissals: StreamDismissalRepository;
 	/** API response cache: expire on manual refresh, clear on (dis)connect. */
 	httpCache: HttpCache;
-	tokenManager: TokenManager;
+	/** Holds the OAuth tokens; this code only ever names a connection. */
+	tokenVault: TokenVault;
+	/**
+	 * What a connected integration's API calls need. Throws
+	 * `not_connected` when there is no account.
+	 */
+	connectionContext(
+		integration: IntegrationBackend,
+	): Promise<Pick<IntegrationContext, "connection" | "meta" | "scopes">>;
 	/** Redirect URI to register in the provider's OAuth app. */
 	oauthCallbackUrl(
 		integration: Pick<IntegrationBackend, "id" | "oauthClient">,
@@ -153,6 +164,52 @@ export async function createServices(host: Host): Promise<Services> {
 			: null;
 	};
 
+	const tokenVault = host.tokenVault;
+
+	// Tokens of older versions move into the vault the first time the
+	// integration is used, once per session at most.
+	const migrations = new Map<string, Promise<void>>();
+	const moveLegacyTokens = (integration: IntegrationBackend) => {
+		let pending = migrations.get(integration.id);
+		if (!pending) {
+			pending = (async () => {
+				const tokens = await connections.legacyTokens(integration.id);
+				if (!tokens) return;
+				const credentials = (await oauthClients.get(
+					integration.oauthClient.id,
+				)) ?? { clientId: "", clientSecret: "" };
+				await tokenVault.importTokens({
+					integrationId: integration.id,
+					tokens,
+					credentials,
+				});
+				await connections.clearLegacyTokens(integration.id);
+			})().catch((cause) => {
+				migrations.delete(integration.id);
+				throw cause;
+			});
+			migrations.set(integration.id, pending);
+		}
+		return pending;
+	};
+
+	const connectionContext = async (integration: IntegrationBackend) => {
+		await moveLegacyTokens(integration);
+		const connection = await connections.get(integration.id);
+		if (!connection) {
+			throw new IntegrationFailure({
+				kind: "not_connected",
+				integrationId: integration.id,
+				message: "Account not connected.",
+			});
+		}
+		return {
+			connection: integration.id,
+			meta: connection.meta,
+			scopes: connection.scopes,
+		};
+	};
+
 	return {
 		connections,
 		oauthClients,
@@ -163,10 +220,8 @@ export async function createServices(host: Host): Promise<Services> {
 		aiSummaries,
 		streamDismissals,
 		httpCache,
-		tokenManager: createTokenManager({
-			connections,
-			resolveProvider: oauthProvider,
-		}),
+		tokenVault,
+		connectionContext,
 		oauthCallbackUrl,
 		oauthProvider,
 		authorizeInBrowser: (integration, url) =>

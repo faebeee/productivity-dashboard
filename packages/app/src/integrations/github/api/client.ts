@@ -27,11 +27,11 @@ const repoPath = (repoFullName: string) => {
 	return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 };
 
-export function createGitHubApi(accessToken: string, fetch?: FetchFn) {
+export function createGitHubApi(connection: string, fetch?: FetchFn) {
 	const http = createHttpClient({
 		integrationId: GITHUB_ID,
 		baseUrl: "https://api.github.com",
-		accessToken,
+		connection,
 		headers: { "X-GitHub-Api-Version": "2022-11-28" },
 		fetch,
 		ttl: ttlByPath(

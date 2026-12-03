@@ -1,26 +1,18 @@
 /**
- * The only URLs the app may call: provider APIs, OAuth token endpoints and
- * LLM providers (a local Ollama included).
- * Patterns use Tauri's syntax (`*` matches anything, including `/`).
+ * The only URLs the webview may call directly: LLM providers (a local
+ * Ollama included). Patterns use Tauri's syntax (`*` matches anything,
+ * including `/`).
+ *
+ * Provider APIs and OAuth token endpoints are deliberately not here: only
+ * the native token vault calls them, with hosts fixed per integration in
+ * `apps/desktop/src-tauri/src/vault.rs`. Adding an integration means adding
+ * its API hosts and token endpoint there.
  *
  * Enforced by the desktop app's HTTP capability
  * (`apps/desktop/src-tauri/capabilities/default.json`, kept in sync by a
- * test). Adding an integration means adding its hosts here and there.
+ * test).
  */
-export const PROVIDER_URL_PATTERNS = [
-	"https://github.com/login/oauth/access_token",
-	"https://api.github.com/*",
-	"https://auth.atlassian.com/oauth/token",
-	"https://api.atlassian.com/*",
-	"https://oauth2.googleapis.com/token",
-	"https://gmail.googleapis.com/*",
-	"https://www.googleapis.com/*",
-	"https://login.microsoftonline.com/common/oauth2/v2.0/token",
-	"https://graph.microsoft.com/*",
-	"https://sentry.io/oauth/token/",
-	"https://sentry.io/api/*",
-	"https://*.sentry.io/api/*",
-	// LLM providers (AI features)
+export const WEBVIEW_URL_PATTERNS = [
 	"https://api.anthropic.com/v1/*",
 	"https://ollama.com/api/*",
 	"https://models.github.ai/inference/*",

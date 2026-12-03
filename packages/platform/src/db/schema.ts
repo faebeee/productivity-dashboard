@@ -1,11 +1,15 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-/** One row per connected integration (single-user app). */
+/**
+ * One row per connected integration (single-user app). The tokens are in the
+ * native token vault; the token columns only hold tokens of older versions
+ * until they are moved there (empty access token = moved).
+ */
 export const connections = sqliteTable("connections", {
 	integrationId: text("integration_id").primaryKey(),
-	/** Encrypted with SecretCipher. */
+	/** Legacy, encrypted with SecretCipher; "" once in the token vault. */
 	accessToken: text("access_token").notNull(),
-	/** Encrypted with SecretCipher. */
+	/** Legacy, encrypted with SecretCipher. */
 	refreshToken: text("refresh_token"),
 	expiresAt: integer("expires_at", { mode: "timestamp_ms" }),
 	scopes: text("scopes", { mode: "json" }).$type<string[]>().notNull(),

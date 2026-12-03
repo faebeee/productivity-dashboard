@@ -31,13 +31,13 @@ export const RELEASE_STATUSES_SETTING: IntegrationSetting = {
 };
 
 export const jiraService = (ctx: IntegrationContext) =>
-	createJiraService(createJiraApi(ctx.accessToken), readJiraSite(ctx.meta), {
+	createJiraService(createJiraApi(ctx.connection), readJiraSite(ctx.meta), {
 		releaseStatuses: stringListSetting(ctx.settings, RELEASE_STATUSES_SETTING),
 	});
 
 export const jiraReleaseService = (ctx: IntegrationContext) =>
 	createJiraReleaseService(
-		createJiraApi(ctx.accessToken),
+		createJiraApi(ctx.connection),
 		readJiraSite(ctx.meta),
 	);
 
@@ -50,8 +50,8 @@ export const jiraBackend: IntegrationBackend = {
 
 	createOAuthProvider: createJiraOAuth,
 
-	async describeAccount({ accessToken }) {
-		const site = await resolveJiraSite(createJiraApi(accessToken));
+	async describeAccount({ connection }) {
+		const site = await resolveJiraSite(createJiraApi(connection));
 		return { label: site.siteName, meta: site };
 	},
 
@@ -77,7 +77,7 @@ export const jiraBackend: IntegrationBackend = {
 
 	async getActivity(ctx, { from, to }) {
 		const site = readJiraSite(ctx.meta);
-		const api = createJiraApi(ctx.accessToken);
+		const api = createJiraApi(ctx.connection);
 		const search = async (jql: string) =>
 			(await api.searchIssues(site.cloudId, jql, INSIGHTS_PAGE_SIZE)).issues;
 		const [resolved, workedOn] = await Promise.all([
@@ -90,7 +90,7 @@ export const jiraBackend: IntegrationBackend = {
 
 	async getMetrics(ctx, weeks, now) {
 		const site = readJiraSite(ctx.meta);
-		const resolved = await createJiraApi(ctx.accessToken).searchIssues(
+		const resolved = await createJiraApi(ctx.connection).searchIssues(
 			site.cloudId,
 			insightJql.resolved(weeks[0]?.start ?? now, now),
 			INSIGHTS_PAGE_SIZE,

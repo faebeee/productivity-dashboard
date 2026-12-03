@@ -21,11 +21,11 @@ export type MailFolder = "inbox" | "sentitems";
 const iso = (date: Date) => date.toISOString();
 
 /** Thin wrapper over Microsoft Graph mail endpoints (signed-in user). */
-export function createOutlookApi(accessToken: string, fetch?: FetchFn) {
+export function createOutlookApi(connection: string, fetch?: FetchFn) {
 	const http = createHttpClient({
 		integrationId: OUTLOOK_ID,
 		baseUrl: "https://graph.microsoft.com",
-		accessToken,
+		connection,
 		fetch,
 		ttl: ttlByPath(
 			[

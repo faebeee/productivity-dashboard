@@ -32,11 +32,11 @@ const calendarPath = (calendarId: string) =>
 		: `/v1.0/me/calendars/${encodeURIComponent(calendarId)}`;
 
 /** Thin wrapper over Microsoft Graph calendar endpoints (signed-in user). */
-export function createOutlookCalendarApi(accessToken: string, fetch?: FetchFn) {
+export function createOutlookCalendarApi(connection: string, fetch?: FetchFn) {
 	const http = createHttpClient({
 		integrationId: OUTLOOK_CALENDAR_ID,
 		baseUrl: "https://graph.microsoft.com",
-		accessToken,
+		connection,
 		fetch,
 		// Every time comes back in UTC (as "…T09:00:00.0000000", no offset).
 		headers: { Prefer: 'outlook.timezone="UTC"' },

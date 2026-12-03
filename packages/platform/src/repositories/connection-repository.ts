@@ -1,14 +1,15 @@
-import type { OAuthTokenSet } from "@dashboard/core/oauth";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { SecretCipher } from "../crypto";
 import type { AppDatabase } from "../db/client";
 import { connections } from "../db/schema";
+import type { LegacyTokens } from "../host";
 
+/**
+ * A connected account. Its tokens are in the token vault (Host.tokenVault),
+ * not here: this is everything about the account the app may know.
+ */
 export interface Connection {
 	integrationId: string;
-	accessToken: string;
-	refreshToken: string | null;
-	expiresAt: Date | null;
 	scopes: string[];
 	accountLabel: string | null;
 	meta: Record<string, unknown>;
@@ -16,7 +17,7 @@ export interface Connection {
 	updatedAt: Date;
 }
 
-/** Token-free view of a connection, safe to hand to UI code. */
+/** What the UI shows about a connection. */
 export type ConnectionSummary = Pick<
 	Connection,
 	"integrationId" | "accountLabel" | "scopes" | "createdAt"
@@ -27,42 +28,44 @@ export interface ConnectionRepository {
 	list(): Promise<ConnectionSummary[]>;
 	save(input: {
 		integrationId: string;
-		tokens: OAuthTokenSet;
+		scopes: string[];
 		accountLabel: string | null;
 		meta: Record<string, unknown>;
 	}): Promise<void>;
-	updateTokens(integrationId: string, tokens: OAuthTokenSet): Promise<void>;
 	delete(integrationId: string): Promise<void>;
+	/**
+	 * Tokens stored here by versions before the token vault, decrypted, or
+	 * null once they were moved (see `clearLegacyTokens`).
+	 */
+	legacyTokens(integrationId: string): Promise<LegacyTokens | null>;
+	clearLegacyTokens(integrationId: string): Promise<void>;
 }
+
+/**
+ * The token columns stay until every install has moved its tokens; an empty
+ * access token means "in the vault".
+ */
+const MOVED_TO_VAULT = { accessToken: "", refreshToken: null, expiresAt: null };
 
 export function createDrizzleConnectionRepository(
 	db: AppDatabase,
 	cipher: SecretCipher,
 ): ConnectionRepository {
-	const encryptTokens = async (tokens: OAuthTokenSet) => ({
-		accessToken: await cipher.encrypt(tokens.accessToken),
-		refreshToken: tokens.refreshToken
-			? await cipher.encrypt(tokens.refreshToken)
-			: null,
-		expiresAt: tokens.expiresAt,
-		scopes: tokens.scopes,
-	});
-
 	return {
 		async get(integrationId) {
 			const row = await db
-				.select()
+				.select({
+					integrationId: connections.integrationId,
+					scopes: connections.scopes,
+					accountLabel: connections.accountLabel,
+					meta: connections.meta,
+					createdAt: connections.createdAt,
+					updatedAt: connections.updatedAt,
+				})
 				.from(connections)
 				.where(eq(connections.integrationId, integrationId))
 				.get();
-			if (!row) return null;
-			return {
-				...row,
-				accessToken: await cipher.decrypt(row.accessToken),
-				refreshToken: row.refreshToken
-					? await cipher.decrypt(row.refreshToken)
-					: null,
-			};
+			return row ?? null;
 		},
 
 		list() {
@@ -77,10 +80,11 @@ export function createDrizzleConnectionRepository(
 				.all();
 		},
 
-		async save({ integrationId, tokens, accountLabel, meta }) {
+		async save({ integrationId, scopes, accountLabel, meta }) {
 			const now = new Date();
 			const values = {
-				...(await encryptTokens(tokens)),
+				...MOVED_TO_VAULT,
+				scopes,
 				accountLabel,
 				meta,
 				updatedAt: now,
@@ -92,23 +96,39 @@ export function createDrizzleConnectionRepository(
 				.run();
 		},
 
-		async updateTokens(integrationId, tokens) {
-			const encrypted = await encryptTokens(tokens);
+		async delete(integrationId) {
 			await db
-				.update(connections)
-				.set({
-					...encrypted,
-					// Some providers don't rotate refresh tokens: keep the old one.
-					refreshToken: encrypted.refreshToken ?? undefined,
-					updatedAt: new Date(),
-				})
+				.delete(connections)
 				.where(eq(connections.integrationId, integrationId))
 				.run();
 		},
 
-		async delete(integrationId) {
+		async legacyTokens(integrationId) {
+			const row = await db
+				.select()
+				.from(connections)
+				.where(
+					and(
+						eq(connections.integrationId, integrationId),
+						ne(connections.accessToken, ""),
+					),
+				)
+				.get();
+			if (!row) return null;
+			return {
+				accessToken: await cipher.decrypt(row.accessToken),
+				refreshToken: row.refreshToken
+					? await cipher.decrypt(row.refreshToken)
+					: null,
+				expiresAt: row.expiresAt,
+				scopes: row.scopes,
+			};
+		},
+
+		async clearLegacyTokens(integrationId) {
 			await db
-				.delete(connections)
+				.update(connections)
+				.set(MOVED_TO_VAULT)
 				.where(eq(connections.integrationId, integrationId))
 				.run();
 		},

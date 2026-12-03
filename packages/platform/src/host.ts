@@ -1,3 +1,7 @@
+import type {
+	OAuthClientCredentials,
+	OAuthTokenRequest,
+} from "@dashboard/core/oauth";
 import type { SqlDriver } from "./db/driver";
 
 export type FetchFn = typeof fetch;
@@ -9,12 +13,18 @@ export type FetchFn = typeof fetch;
  * implement this interface.
  */
 export interface Host {
-	/** fetch without browser CORS restrictions (provider APIs, token endpoints). */
+	/** fetch without browser CORS restrictions (LLM providers). */
 	fetch: FetchFn;
 	/** Opens the local SQLite database (migrations are applied by the caller). */
 	openDatabase(): Promise<SqlDriver>;
-	/** 32-byte key for encrypting secrets at rest, created on first use. */
+	/**
+	 * 32-byte key for what the app encrypts itself (API cache, summaries,
+	 * client secrets, LLM keys), created on first use. OAuth tokens are not
+	 * among them: they live in `tokenVault`.
+	 */
 	loadEncryptionKey(): Promise<Uint8Array>;
+	/** Holds OAuth tokens outside this code and makes the API calls with them. */
+	tokenVault: TokenVault;
 	/**
 	 * Opens `url` in the system browser and waits on the loopback listener
 	 * (127.0.0.1:`port`) for the provider's redirect to `callbackPath`.
@@ -73,6 +83,73 @@ export interface DesktopShell {
 		accelerator: string,
 		onPress: () => void,
 	): Promise<() => Promise<void>>;
+}
+
+/** Tokens from before the token vault, moved into it once. */
+export interface LegacyTokens {
+	accessToken: string;
+	refreshToken: string | null;
+	expiresAt: Date | null;
+	scopes: string[];
+}
+
+/** What a code exchange reveals: never the tokens themselves. */
+export interface ExchangedConnection {
+	/** Use for requests (to read the account) until `commit` or `discard`. */
+	connection: string;
+	scopes: string[];
+	expiresAt: Date | null;
+}
+
+/**
+ * OAuth tokens kept by the shell, out of reach of this code. It exchanges
+ * codes, refreshes tokens and makes API requests with them, only to the
+ * integration's own API hosts.
+ */
+export interface TokenVault {
+	/** Exchanges the code; the tokens stay pending until `commit`. */
+	exchangeCode(input: {
+		integrationId: string;
+		code: string;
+		/** null when the provider doesn't use PKCE. */
+		codeVerifier: string | null;
+		request: OAuthTokenRequest;
+	}): Promise<ExchangedConnection>;
+	/** Makes the pending tokens the integration's tokens. */
+	commit(integrationId: string): Promise<void>;
+	/** Drops pending tokens (connecting failed half-way). */
+	discard(integrationId: string): Promise<void>;
+	/** Forgets the integration's tokens (disconnect). */
+	remove(integrationId: string): Promise<void>;
+	importTokens(input: {
+		integrationId: string;
+		tokens: LegacyTokens;
+		credentials: OAuthClientCredentials;
+	}): Promise<void>;
+	/** A GET to the integration's API; the vault adds the bearer token. */
+	fetch(
+		connection: string,
+		input: string | URL,
+		init?: { headers?: HeadersInit },
+	): Promise<Response>;
+}
+
+export type TokenVaultErrorKind =
+	| "not_connected"
+	| "unauthorized"
+	| "forbidden"
+	| "network"
+	| "storage"
+	| "invalid";
+
+export class TokenVaultError extends Error {
+	readonly kind: TokenVaultErrorKind;
+
+	constructor(kind: TokenVaultErrorKind, message: string) {
+		super(message);
+		this.name = "TokenVaultError";
+		this.kind = kind;
+	}
 }
 
 /** Failure kinds of `Host.authorizeInBrowser`. */

@@ -20,7 +20,6 @@ export function createJiraOAuth(
 ): OAuthProvider {
 	return createOAuth2Provider({
 		authorizationEndpoint: "https://auth.atlassian.com/authorize",
-		tokenEndpoint: "https://auth.atlassian.com/oauth/token",
 		credentials,
 		redirectUri,
 		scopes: JIRA_SCOPES,

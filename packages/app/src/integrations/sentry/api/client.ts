@@ -26,11 +26,11 @@ export function safeRegionUrl(regionUrl: string | undefined): string {
 }
 
 /** Thin, typed wrapper over the Sentry REST API (v0). */
-export function createSentryApi(accessToken: string, fetch?: FetchFn) {
+export function createSentryApi(connection: string, fetch?: FetchFn) {
 	const http = createHttpClient({
 		integrationId: SENTRY_ID,
 		baseUrl: SENTRY_BASE_URL,
-		accessToken,
+		connection,
 		fetch,
 		ttl: ttlByPath([[/\/organizations\/$/, TTL.stable]], TTL.list),
 	});

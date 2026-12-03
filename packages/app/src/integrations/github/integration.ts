@@ -42,7 +42,7 @@ export const REPOSITORIES_SETTING: ChoiceListSetting = {
 /** The API, narrowed to the repositories you follow. */
 export const githubApi = (ctx: IntegrationContext) =>
 	withRepoFilter(
-		createGitHubApi(ctx.accessToken),
+		createGitHubApi(ctx.connection),
 		stringListSetting(ctx.settings, REPOSITORIES_SETTING),
 	);
 
@@ -52,7 +52,7 @@ export const githubService = (ctx: IntegrationContext) =>
 /** Your login: stored at connect time, looked up for older connections. */
 async function githubLogin(ctx: IntegrationContext): Promise<string> {
 	if (typeof ctx.meta.login === "string") return ctx.meta.login;
-	return (await createGitHubApi(ctx.accessToken).viewer()).login;
+	return (await createGitHubApi(ctx.connection).viewer()).login;
 }
 
 /** Commits you pushed in [since, until), on any repo and branch. */
@@ -84,13 +84,13 @@ export const githubBackend: IntegrationBackend = {
 	/** All your repositories: the picker itself is never filtered. */
 	loadSettingOptions: async (ctx, key) =>
 		key === REPOSITORIES_SETTING.key
-			? loadRepoOptions(createGitHubApi(ctx.accessToken))
+			? loadRepoOptions(createGitHubApi(ctx.connection))
 			: [],
 
 	createOAuthProvider: createGitHubOAuth,
 
-	async describeAccount({ accessToken }) {
-		const viewer = await createGitHubApi(accessToken).viewer();
+	async describeAccount({ connection }) {
+		const viewer = await createGitHubApi(connection).viewer();
 		return { label: `@${viewer.login}`, meta: { login: viewer.login } };
 	},
 

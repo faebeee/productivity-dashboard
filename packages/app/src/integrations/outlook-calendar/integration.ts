@@ -27,7 +27,7 @@ export const CALENDARS_SETTING: ChoiceListSetting = {
 
 export const outlookCalendarService = (ctx: IntegrationContext) =>
 	createOutlookCalendarService(
-		createOutlookCalendarApi(ctx.accessToken),
+		createOutlookCalendarApi(ctx.connection),
 		undefined,
 		{
 			calendarIds: stringListSetting(ctx.settings, CALENDARS_SETTING),
@@ -52,8 +52,8 @@ export const outlookCalendarBackend: IntegrationBackend = {
 
 	createOAuthProvider: createOutlookCalendarOAuth,
 
-	async describeAccount({ accessToken }) {
-		const me = await createOutlookCalendarApi(accessToken).me();
+	async describeAccount({ connection }) {
+		const me = await createOutlookCalendarApi(connection).me();
 		const email = me.mail ?? me.userPrincipalName;
 		return { label: email, meta: { email } };
 	},

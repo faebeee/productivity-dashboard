@@ -139,7 +139,11 @@ export function createHttpCache(deps: {
 		try {
 			response = await request.send(conditional);
 		} catch (cause) {
-			if (entry) return stale("network");
+			// Stale data covers network trouble, not a lost sign-in.
+			const networkOnly =
+				!(cause instanceof IntegrationFailure) ||
+				cause.error.kind === "network";
+			if (entry && networkOnly) return stale("network");
 			throw cause;
 		}
 		observeLimits(request, response.headers);

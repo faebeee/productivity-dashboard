@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { type Host, setHost, type TokenVault, TokenVaultError } from "./host";
 import { createHttpClient, type FetchFn } from "./http";
 import { createHttpCache, createMemoryCacheStore } from "./http-cache";
 
@@ -9,7 +10,7 @@ function client(fetch: FetchFn) {
 	return createHttpClient({
 		integrationId: "test",
 		baseUrl: "https://api.example.com",
-		accessToken: "token-123",
+		connection: "test",
 		fetch,
 	});
 }
@@ -18,7 +19,7 @@ const json = (body: unknown, init?: ResponseInit) =>
 	new Response(JSON.stringify(body), init);
 
 describe("createHttpClient", () => {
-	it("sends bearer auth and query params, validates the body", async () => {
+	it("sends query params without credentials, validates the body", async () => {
 		const fetch = vi.fn<FetchFn>(async () => json({ ok: true, extra: 1 }));
 		const result = await client(fetch).get("/things", schema, {
 			q: "a b",
@@ -31,9 +32,8 @@ describe("createHttpClient", () => {
 		expect(String(url)).toBe(
 			"https://api.example.com/things?q=a+b&tags=x&tags=y",
 		);
-		expect((init?.headers as Record<string, string>).Authorization).toBe(
-			"Bearer token-123",
-		);
+		// The token vault adds the token natively, never this code.
+		expect(init?.headers).not.toHaveProperty("Authorization");
 	});
 
 	it.each([
@@ -95,7 +95,7 @@ describe("createHttpClient rate limits and cache", () => {
 		const http = createHttpClient({
 			integrationId: "test",
 			baseUrl: "https://api.example.com",
-			accessToken: "t",
+			connection: "test",
 			fetch,
 			cache,
 			ttl: (url) => (url.pathname.startsWith("/search") ? 120_000 : 5_000),
@@ -115,24 +115,45 @@ describe("createHttpClient rate limits and cache", () => {
 	});
 });
 
-describe("secret hygiene", () => {
-	it("never puts the access token into cache keys", async () => {
-		const cache = createHttpCache({ store: createMemoryCacheStore() });
-		const spy = vi.spyOn(cache, "get");
-		const fetch = vi.fn<FetchFn>(async () => json({ ok: true }));
-		await createHttpClient({
+describe("token vault", () => {
+	function withVault(fetch: TokenVault["fetch"]) {
+		setHost({ tokenVault: { fetch } } as unknown as Host);
+		return createHttpClient({
 			integrationId: "test",
 			baseUrl: "https://api.example.com",
-			accessToken: "token-123",
-			fetch,
-			cache,
-		}).get("/x", schema, { q: "a" });
-		const request = spy.mock.calls[0]?.[0];
-		expect(JSON.stringify({ ...request, send: undefined })).not.toContain(
-			"token-123",
+			connection: "test#pending",
+			cache: null,
+		});
+	}
+
+	it("sends requests through the vault with the connection", async () => {
+		const fetch = vi.fn<TokenVault["fetch"]>(async () => json({ ok: true }));
+		await expect(withVault(fetch).get("/x", schema)).resolves.toEqual({
+			ok: true,
+		});
+		expect(fetch).toHaveBeenCalledWith(
+			"test#pending",
+			"https://api.example.com/x",
+			expect.anything(),
 		);
 	});
 
+	it.each([
+		["unauthorized", "unauthorized"],
+		["not_connected", "unauthorized"],
+		["forbidden", "unknown"],
+		["network", "network"],
+	] as const)("maps vault error %s to %s", async (vaultKind, kind) => {
+		const fetch = vi.fn<TokenVault["fetch"]>(async () => {
+			throw new TokenVaultError(vaultKind, "nope");
+		});
+		await expect(withVault(fetch).get("/x", schema)).rejects.toMatchObject({
+			error: { kind, integrationId: "test" },
+		});
+	});
+});
+
+describe("secret hygiene", () => {
 	it("names only the host when the network fails", async () => {
 		const fetch = vi.fn<FetchFn>(async () => {
 			throw new TypeError("connection reset");

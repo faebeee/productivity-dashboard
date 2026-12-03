@@ -14,83 +14,85 @@ import {
 let driver: ReturnType<typeof createMemorySqlDriver>;
 let repo: ConnectionRepository;
 let clients: OAuthClientRepository;
+let key: Uint8Array;
 
 beforeEach(async () => {
 	driver = createMemorySqlDriver();
 	const db = await createDatabase(driver);
-	const cipher = await createAesGcmCipher(
-		crypto.getRandomValues(new Uint8Array(32)),
-	);
+	key = crypto.getRandomValues(new Uint8Array(32));
+	const cipher = await createAesGcmCipher(key);
 	repo = createDrizzleConnectionRepository(db, cipher);
 	clients = createDrizzleOAuthClientRepository(db, cipher);
 });
 
-const tokens = {
-	accessToken: "access-1",
-	refreshToken: "refresh-1",
-	expiresAt: new Date("2026-01-01T00:00:00Z"),
+const account = {
 	scopes: ["read"],
+	accountLabel: "@me",
+	meta: { login: "me" },
 };
 
+/** A row as versions before the token vault wrote it. */
+async function insertLegacyRow(integrationId: string) {
+	const cipher = await createAesGcmCipher(key);
+	driver.db
+		.prepare(
+			`INSERT INTO connections (integration_id, access_token, refresh_token, expires_at, scopes, account_label, meta, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, '["read"]', '@me', '{}', 0, 0)`,
+		)
+		.run(
+			integrationId,
+			await cipher.encrypt("access-1"),
+			await cipher.encrypt("refresh-1"),
+			Date.parse("2026-01-01T00:00:00Z"),
+		);
+}
+
 describe("drizzle connection repository", () => {
-	it("saves and reads back a connection with decrypted tokens", async () => {
-		await repo.save({
-			integrationId: "github",
-			tokens,
-			accountLabel: "@me",
-			meta: { login: "me" },
-		});
-		await expect(repo.get("github")).resolves.toMatchObject({
-			...tokens,
-			accountLabel: "@me",
-			meta: { login: "me" },
-		});
+	it("saves and reads back a connection, without any token", async () => {
+		await repo.save({ integrationId: "github", ...account });
+		const connection = await repo.get("github");
+		expect(connection).toMatchObject(account);
+		expect(connection).not.toHaveProperty("accessToken");
+		await expect(repo.legacyTokens("github")).resolves.toBeNull();
 	});
 
-	it("stores tokens encrypted at rest", async () => {
-		await repo.save({
-			integrationId: "github",
-			tokens,
-			accountLabel: null,
-			meta: {},
+	it("hands out tokens of older versions once, until cleared", async () => {
+		await insertLegacyRow("gmail");
+		await expect(repo.legacyTokens("gmail")).resolves.toEqual({
+			accessToken: "access-1",
+			refreshToken: "refresh-1",
+			expiresAt: new Date("2026-01-01T00:00:00Z"),
+			scopes: ["read"],
 		});
+
+		await repo.clearLegacyTokens("gmail");
+		await expect(repo.legacyTokens("gmail")).resolves.toBeNull();
 		const raw = driver.db
 			.prepare("SELECT access_token, refresh_token FROM connections")
 			.get();
-		expect(raw?.access_token).not.toContain("access-1");
-		expect(raw?.refresh_token).not.toContain("refresh-1");
-	});
-
-	it("keeps the old refresh token when the provider doesn't rotate it", async () => {
-		await repo.save({
-			integrationId: "gmail",
-			tokens,
-			accountLabel: null,
-			meta: {},
-		});
-		await repo.updateTokens("gmail", {
-			...tokens,
-			accessToken: "access-2",
-			refreshToken: null,
-		});
+		expect(raw).toEqual({ access_token: "", refresh_token: null });
+		// The account itself stays.
 		await expect(repo.get("gmail")).resolves.toMatchObject({
-			accessToken: "access-2",
-			refreshToken: "refresh-1",
+			accountLabel: "@me",
 		});
 	});
 
-	it("lists summaries without tokens and deletes", async () => {
+	it("drops legacy tokens when the account is connected again", async () => {
+		await insertLegacyRow("jira");
+		await repo.save({ integrationId: "jira", ...account });
+		await expect(repo.legacyTokens("jira")).resolves.toBeNull();
+	});
+
+	it("lists summaries and deletes", async () => {
 		await repo.save({
 			integrationId: "jira",
-			tokens,
+			...account,
 			accountLabel: "Acme",
-			meta: {},
 		});
 		const list = await repo.list();
 		expect(list).toEqual([
 			expect.objectContaining({ integrationId: "jira", accountLabel: "Acme" }),
 		]);
-		expect(list[0]).not.toHaveProperty("accessToken");
 
 		await repo.delete("jira");
 		await expect(repo.get("jira")).resolves.toBeNull();

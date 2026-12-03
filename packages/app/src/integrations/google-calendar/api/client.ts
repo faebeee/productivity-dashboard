@@ -13,11 +13,11 @@ const calendarPath = (calendarId: string) =>
 	`/calendar/v3/calendars/${encodeURIComponent(calendarId)}`;
 
 /** Thin wrapper over the Google Calendar v3 REST API. */
-export function createGoogleCalendarApi(accessToken: string, fetch?: FetchFn) {
+export function createGoogleCalendarApi(connection: string, fetch?: FetchFn) {
 	const http = createHttpClient({
 		integrationId: GOOGLE_CALENDAR_ID,
 		baseUrl: "https://www.googleapis.com",
-		accessToken,
+		connection,
 		fetch,
 		ttl: ttlByPath(
 			[

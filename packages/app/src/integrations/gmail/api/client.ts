@@ -12,11 +12,11 @@ import {
 } from "./schemas";
 
 /** Thin wrapper over the Gmail REST API (users/me). */
-export function createGmailApi(accessToken: string, fetch?: FetchFn) {
+export function createGmailApi(connection: string, fetch?: FetchFn) {
 	const http = createHttpClient({
 		integrationId: GMAIL_ID,
 		baseUrl: "https://gmail.googleapis.com",
-		accessToken,
+		connection,
 		fetch,
 		ttl: ttlByPath(
 			[

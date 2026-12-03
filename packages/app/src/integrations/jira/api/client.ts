@@ -32,11 +32,11 @@ const DETAIL_FIELDS = [
 	"comment",
 ];
 
-export function createJiraApi(accessToken: string, fetch?: FetchFn) {
+export function createJiraApi(connection: string, fetch?: FetchFn) {
 	const http = createHttpClient({
 		integrationId: JIRA_ID,
 		baseUrl: "https://api.atlassian.com",
-		accessToken,
+		connection,
 		fetch,
 		ttl: ttlByPath(
 			[

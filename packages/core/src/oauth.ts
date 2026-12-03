@@ -1,16 +1,9 @@
 /**
  * Provider-agnostic OAuth contract. Concrete providers are adapted to this
- * shape inside each integration, so the OAuth flow and token manager never
- * depend on a specific provider or library.
+ * shape inside each integration, so the OAuth flow never depends on a
+ * specific provider or library. Tokens themselves never reach this code:
+ * the native token vault exchanges, stores and refreshes them.
  */
-
-export interface OAuthTokenSet {
-	accessToken: string;
-	refreshToken: string | null;
-	/** null = token does not expire (e.g. GitHub OAuth App tokens). */
-	expiresAt: Date | null;
-	scopes: string[];
-}
 
 /** The OAuth app the user registered with the provider. */
 export interface OAuthClientCredentials {
@@ -50,15 +43,24 @@ export interface OAuthClientRef {
 	sharedRedirectUri?: boolean;
 }
 
+/**
+ * What the token vault needs to exchange a code and later refresh it. The
+ * token endpoint is not part of it: the native side fixes it per
+ * integration (`apps/desktop/src-tauri/src/vault.rs`).
+ */
+export interface OAuthTokenRequest {
+	credentials: OAuthClientCredentials;
+	redirectUri: string;
+	/** Send the PKCE verifier with the code. */
+	pkce: boolean;
+	/** Reported when the provider's token response names none. */
+	scopes: string[];
+}
+
 export interface OAuthProvider {
 	createAuthorizationUrl(input: {
 		state: string;
 		codeVerifier: string;
 	}): Promise<URL>;
-	exchangeCode(input: {
-		code: string;
-		codeVerifier: string;
-	}): Promise<OAuthTokenSet>;
-	/** Omit when the provider issues non-expiring tokens. */
-	refresh?(refreshToken: string): Promise<OAuthTokenSet>;
+	tokenRequest: OAuthTokenRequest;
 }

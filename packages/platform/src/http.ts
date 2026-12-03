@@ -1,6 +1,6 @@
 import { IntegrationFailure } from "@dashboard/core/result";
 import type { z } from "zod";
-import { type FetchFn, hostFetch } from "./host";
+import { type FetchFn, getHost, TokenVaultError } from "./host";
 import type { HttpCache } from "./http-cache";
 
 export type { FetchFn };
@@ -8,9 +8,13 @@ export type { FetchFn };
 export interface HttpClientOptions {
 	integrationId: string;
 	baseUrl: string;
-	accessToken: string;
+	/** The account's connection in the token vault (IntegrationContext). */
+	connection: string;
 	headers?: Record<string, string>;
-	/** Defaults to the host's (CORS-free) fetch. Injectable for tests. */
+	/**
+	 * Defaults to the token vault, which adds the bearer token natively.
+	 * Injectable for tests; an injected fetch gets no credentials.
+	 */
 	fetch?: FetchFn;
 	/**
 	 * How long a response stays fresh (ms), per URL. Within it, repeat
@@ -43,13 +47,17 @@ export function setDefaultHttpCache(cache: HttpCache | null): void {
 }
 
 /**
- * Minimal JSON-over-HTTP client shared by integrations. It adds bearer auth,
- * caches and deduplicates GETs (see http-cache.ts), validates responses with
- * zod and maps HTTP failures to typed `IntegrationFailure`s.
+ * Minimal JSON-over-HTTP client shared by integrations. Requests go through
+ * the token vault, which adds bearer auth. It caches and deduplicates GETs
+ * (see http-cache.ts), validates responses with zod and maps HTTP failures
+ * to typed `IntegrationFailure`s.
  */
 export function createHttpClient(options: HttpClientOptions): HttpClient {
-	const fetchFn = options.fetch ?? hostFetch;
-	const { integrationId } = options;
+	const { integrationId, connection } = options;
+	const fetchFn: FetchFn =
+		options.fetch ??
+		((input, init) =>
+			getHost().tokenVault.fetch(connection, String(input), init));
 	// Injected fetch (tests) means "talk to this fetch", not to a shared cache.
 	const cache =
 		options.cache !== undefined
@@ -67,18 +75,20 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
 			return await fetchFn(url, {
 				headers: {
 					Accept: "application/json",
-					Authorization: `Bearer ${options.accessToken}`,
 					...options.headers,
 					...extra,
 					...conditional,
 				},
 			});
 		} catch (cause) {
-			throw new IntegrationFailure({
-				kind: "network",
-				integrationId,
-				message: `Could not reach ${url.host}: ${(cause as Error).message}`,
-			});
+			throw (
+				vaultFailure(cause, integrationId) ??
+				new IntegrationFailure({
+					kind: "network",
+					integrationId,
+					message: `Could not reach ${url.host}: ${(cause as Error).message}`,
+				})
+			);
 		}
 	};
 
@@ -137,6 +147,28 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
 			return parsed.data;
 		},
 	};
+}
+
+/** Token vault failures that aren't network trouble. */
+function vaultFailure(
+	cause: unknown,
+	integrationId: string,
+): IntegrationFailure | null {
+	if (!(cause instanceof TokenVaultError) || cause.kind === "network") {
+		return null;
+	}
+	if (cause.kind === "not_connected") {
+		return new IntegrationFailure({
+			kind: "unauthorized",
+			integrationId,
+			message: "The sign-in for this account is missing. Reconnect it.",
+		});
+	}
+	return new IntegrationFailure({
+		kind: cause.kind === "unauthorized" ? "unauthorized" : "unknown",
+		integrationId,
+		message: cause.message,
+	});
 }
 
 async function toFailure(

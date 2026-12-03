@@ -22,7 +22,6 @@ export function createGoogleOAuth(
 ): OAuthProvider {
 	return createOAuth2Provider({
 		authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-		tokenEndpoint: "https://oauth2.googleapis.com/token",
 		credentials,
 		redirectUri,
 		scopes,

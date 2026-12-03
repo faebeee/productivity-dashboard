@@ -183,8 +183,9 @@ Code: native parts are in `apps/desktop/src-tauri/src/desktop.rs`, the `Host.des
 
 | What | Where |
 |---|---|
-| SQLite DB (connections, OAuth clients, LLM API keys, AI results: summaries, reports, briefings, triage; layout, Today list, cleared Live entries, cached API responses) | App config dir, e.g. `~/Library/Application Support/local.productivity-dashboard/dashboard.db` |
-| Key that encrypts tokens, client secrets and LLM API keys (AES-256-GCM) | OS credential store (macOS Keychain, Windows Credential Manager, Linux Secret Service) |
+| SQLite DB (connected accounts without their tokens, OAuth clients, LLM API keys, AI results: summaries, reports, briefings, triage; layout, Today list, cleared Live entries, cached API responses) | App config dir, e.g. `~/Library/Application Support/local.productivity-dashboard/dashboard.db` |
+| OAuth tokens (token vault, AES-256-GCM) | `token-vault` in the same directory, readable by the native process only |
+| Key that encrypts client secrets, LLM API keys and the cache (`token-encryption-key`), and the token vault's key (`token-vault-key`, never handed to the webview) | OS credential store (macOS Keychain, Windows Credential Manager, Linux Secret Service) |
 
 Migrations in `packages/platform/drizzle/` are bundled into the app and applied on startup.
 
@@ -237,10 +238,10 @@ packages/                 Shared code, consumed as TypeScript source (no build s
                                     fonts, appearance (theme store, picker, pre-paint script)
   platform/    @dashboard/platform  Infrastructure behind the Host port: crypto, DB + migrations
                                     (drizzle/), repositories, HTTP client + cache, OAuth (client,
-                                    flow, token manager), provider allowlist, composition root
+                                    flow), webview URL allowlist, composition root
                                     (services.ts), test doubles (testing/)
-    src/host.ts                     The Host port: fetch, database, encryption key, browser OAuth,
-                                    open links, desktop shell + its capabilities
+    src/host.ts                     The Host port: fetch, database, encryption key, token vault,
+                                    browser OAuth, open links, desktop shell + its capabilities
   app/         @dashboard/app       The whole product UI, independent of the shell:
     src/integrations/               One self-contained folder per provider + two registries;
                                     shared/ holds pure rules any calendar or mail provider reuses
@@ -265,8 +266,8 @@ apps/
     src/main.tsx                    Entry: Tauri host, router, external links
     src/host/                       The Tauri adapter for Host (the only code importing @tauri-apps/*)
     src-tauri/                      Rust: plugins (sql, http, opener, notification, global-shortcut,
-                                    autostart, window-state, single-instance), keychain key,
-                                    OAuth loopback
+                                    autostart, window-state, single-instance), keychain keys,
+                                    token vault, OAuth loopback
   landing/     @dashboard/landing   Static marketing page (Vite + React), built on @dashboard/ui
     src/content.ts                  All copy and facts; sections/ only lay it out
 ```
@@ -277,32 +278,35 @@ apps/
 
 **Runtime model:** there's no server. Fetchers run in the webview and reach the OS only through `Host`:
 
-- `plugin-http` gives provider APIs and token endpoints a fetch without CORS.
+- `apps/desktop/src-tauri/src/vault.rs` (the token vault) holds the OAuth tokens. It exchanges codes, refreshes tokens and makes the provider API calls, so the webview never sees a token.
+- `plugin-http` gives the LLM providers a fetch without CORS.
 - `plugin-sql` provides SQLite.
-- `apps/desktop/src-tauri/src/secrets.rs` provides the encryption key from the OS keychain.
+- `apps/desktop/src-tauri/src/secrets.rs` provides the encryption keys from the OS keychain.
 - `apps/desktop/src-tauri/src/oauth_loopback.rs` handles the browser login.
 
-The Rust side stays thin on purpose, so all product logic is TypeScript and unit-testable.
+Apart from the token vault, the Rust side stays thin on purpose, so product logic is TypeScript and unit-testable.
 
 **Data flow (one widget):**
-`widget → useQuery(githubQueries.reviewRequests())` → fetcher → `withIntegration()` (checks the OAuth client exists, gets a valid token, refreshing it if needed) → `service` → `api/client` (zod-validated HTTP via the host fetch) → `mapper` → `WorkItem[]`
+`widget → useQuery(githubQueries.reviewRequests())` → fetcher → `withIntegration()` (checks the OAuth client exists and the account is connected) → `service` → `api/client` (zod-validated HTTP through the token vault, which adds the token and refreshes it if needed) → `mapper` → `WorkItem[]`
 
 **OAuth flow:** `features/connections` → `platform/oauth/oauth-flow.ts`:
 
 1. Generate `state` and a PKCE verifier.
 2. `Host.authorizeInBrowser`: Rust binds `127.0.0.1:47390`, opens the browser and returns the redirect URL.
-3. Check `state`, exchange the code (`oauth2-client.ts`), then save the encrypted tokens.
+3. Check `state`, then the token vault exchanges the code and keeps the tokens pending.
+4. Read the account through the pending tokens; only then commit them in the vault and save the account (a failed reconnect keeps the old connection).
 
 **Security:**
 
-- **Secrets at rest:** OAuth tokens, OAuth client secrets, LLM API keys, cached API responses and AI results are AES-256-GCM encrypted (random IV per value) with a key held in the OS keychain (`apps/desktop/src-tauri/src/secrets.rs`).
-- **Network:** HTTP access is limited to the URLs in `packages/platform/src/http-allowlist.ts` (integrations, plus the LLM providers `api.anthropic.com`, `ollama.com`, `models.github.ai` and a local Ollama on `127.0.0.1:11434`), enforced by `apps/desktop/src-tauri/capabilities/default.json` (a test keeps the two in sync). Redirects are checked against the same list (`plugins.http.scopeRedirects`), so an allowed host can't forward a request, or an API key, elsewhere.
+- **OAuth tokens never reach the webview:** the token vault (`apps/desktop/src-tauri/src/vault.rs`) stores them AES-256-GCM encrypted, with its own keychain key that is never handed to the webview. The webview names a connection (`IntegrationContext.connection`); the vault adds the bearer token, refreshes it, and only sends it to that integration's own API hosts and paths (fixed in `vault.rs`, along with the token endpoints). It only makes `GET` requests, ignores `Authorization`/`Cookie` headers from the webview, follows redirects within the same origin only, and never returns a token. So injected script can read through the APIs while the app runs, but can't take the tokens elsewhere or write with them. Tokens of older versions move from SQLite into the vault the first time each integration is used.
+- **Other secrets at rest:** OAuth client secrets, LLM API keys, cached API responses and AI results are AES-256-GCM encrypted (random IV per value) with a key held in the OS keychain (`apps/desktop/src-tauri/src/secrets.rs`).
+- **Network:** the webview may only call the URLs in `packages/platform/src/http-allowlist.ts` (the LLM providers `api.anthropic.com`, `ollama.com`, `models.github.ai` and a local Ollama on `127.0.0.1:11434`), enforced by `apps/desktop/src-tauri/capabilities/default.json` (a test keeps the two in sync). Provider APIs and token endpoints aren't on that list: only the token vault reaches them. Redirects are checked against the same list (`plugins.http.scopeRedirects`), so an allowed host can't forward a request, or an API key, elsewhere.
 - **Window:** a strict CSP (no inline or remote scripts, `object-src 'none'`, `form-action 'none'`, frames only from the app). Links to other sites open in the system browser.
 - **OAuth:** random `state` (checked before anything else in the redirect) and PKCE where the provider supports it (Atlassian doesn't). The loopback listener binds to 127.0.0.1 only, for one flow at a time, and closes when the flow ends.
 - **Untrusted input in queries:** attendee addresses from calendar invites must be plain addresses before they go into a Gmail or Outlook search; Jira text is quoted and escaped, ticket keys are validated.
 - **AI:** each feature sends only what its page shows, only when you press its button. Instructions tell the model to treat emails, issues and meetings as data, not instructions; the answer is shown as plain text and never used to build requests. Prompt injection can still make an answer misleading, so check AI text before you share it.
 
-Known limits: the HTTP cache's lookup keys (request URLs, e.g. search terms) and the Daily review notes (in the webview's local storage) aren't encrypted; encrypted values aren't bound to their row; a local process can end a pending login by calling the loopback URL first.
+Known limits: the webview still holds the key for the other secrets above, so LLM API keys and OAuth client secrets can be read by injected script; the OS keychain doesn't separate apps on Windows or Linux; the HTTP cache's lookup keys (request URLs, e.g. search terms) and the Daily review notes (in the webview's local storage) aren't encrypted; encrypted values aren't bound to their row; a local process can end a pending login by calling the loopback URL first.
 
 ### Anatomy of an integration
 
@@ -331,7 +335,7 @@ integrations/github/
 
 1. Copy `packages/app/src/integrations/github/` to `packages/app/src/integrations/linear/` and adapt the files above.
 2. Add `linearManifest` to `integrations/registry.ts` and `linearBackend` to `integrations/runtime-registry.ts`.
-3. Allow its API and token URLs in `packages/platform/src/http-allowlist.ts` and under `http:default` in `apps/desktop/src-tauri/capabilities/default.json`.
+3. Add its token endpoint and API hosts to `provider()` in `apps/desktop/src-tauri/src/vault.rs` (and a case to its allowlist test).
 
 The desktop app picks it up; nothing in `apps/` changes.
 
@@ -350,5 +354,6 @@ Connection handling, the OAuth flow, the credentials form, the feed, the dashboa
 | LLM provider (add or change one) | an adapter in `packages/app/src/llm/providers/`, `llm/registry.ts`, and its host in the HTTP allowlist |
 | Database (SQLite → other) | `packages/platform/src/db/*`, `repositories/*`, `services.ts` |
 | Grid engine (react-grid-layout) | `packages/app/src/features/dashboard/components/dashboard-grid.tsx` |
-| Token storage / encryption | `packages/platform/src/crypto.ts`, `services.ts`, `apps/desktop/src-tauri/src/secrets.rs` |
+| Token storage | `apps/desktop/src-tauri/src/vault.rs` behind `Host.tokenVault` |
+| Encryption of other secrets | `packages/platform/src/crypto.ts`, `services.ts`, `apps/desktop/src-tauri/src/secrets.rs` |
 | A shadcn component | `packages/ui/` (run the shadcn CLI there; `components.json` is set up) |

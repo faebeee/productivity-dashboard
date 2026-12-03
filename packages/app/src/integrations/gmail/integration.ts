@@ -14,7 +14,7 @@ import { unansweredToWaiting } from "./waiting";
 
 export const gmailService = (ctx: IntegrationContext) =>
 	createGmailService(
-		createGmailApi(ctx.accessToken),
+		createGmailApi(ctx.connection),
 		typeof ctx.meta.email === "string" ? ctx.meta.email : undefined,
 	);
 
@@ -25,8 +25,8 @@ export const gmailBackend: IntegrationBackend = {
 
 	createOAuthProvider: createGmailOAuth,
 
-	async describeAccount({ accessToken }) {
-		const profile = await createGmailApi(accessToken).profile();
+	async describeAccount({ connection }) {
+		const profile = await createGmailApi(connection).profile();
 		return {
 			label: profile.emailAddress,
 			meta: { email: profile.emailAddress },
