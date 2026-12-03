@@ -10,6 +10,7 @@
 	],
 	"scripts": {
 		"dev": "turbo run dev --filter=@dashboard/desktop",
+		"dev:landing": "npm run dev -w @dashboard/landing",
 		"build": "turbo run build",
 		"test": "turbo run test",
 		"typecheck": "turbo run typecheck",

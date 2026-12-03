@@ -154,7 +154,7 @@ Every API call goes through one cache in the shared HTTP client (`packages/platf
 
 ## Themes
 
-**Preferences → Appearance** (or ⌘K → "Theme: …") offers four themes, each with a light and a dark variant:
+**Preferences → Appearance** (or ⌘K → "Theme: …") offers seven themes, each with a light and a dark variant:
 
 | Theme | Look |
 |---|---|
@@ -162,6 +162,9 @@ Every API call goes through one cache in the shared HTTP client (`packages/platf
 | Technical | monospace (JetBrains Mono), tight corners, faint blueprint grid, terminal green |
 | Business | Inter, generous rounding, soft layered surfaces, a calm corporate blue |
 | Dot | monochrome with one red signal colour, dot-matrix display type (Doto) for headings and numbers, dotted canvas, chart bars drawn as dots |
+| Cyberpunk | neon magenta and cyan on deep violet, Orbitron headings, CRT scanlines, square corners, glowing headings, numbers, buttons and charts |
+| Neumorphic | one soft colour for every surface, cards and buttons raised by paired light/dark shadows, inputs and the active page pressed in |
+| Glass | frosted, see-through sidebar, cards and menus over a fixed violet/pink/blue gradient |
 
 Themes are token overrides in `packages/ui/src/themes.css` (`:root[data-theme="…"]` plus `.dark`). Components only opt in through `font-display` (headings and big numbers) and `chart-bar` / `meter-fill`. Fonts are bundled (OFL) because the app works offline. The stored mode and theme are applied before first paint. To add a theme, add its id to `APPEARANCE_IDS` (`packages/ui/src/appearance/theme-init.ts`), its tokens to `themes.css` and its preview to `packages/ui/src/appearance/themes.ts`; a test checks the preview colours match the CSS.
 
@@ -211,6 +214,7 @@ Run from the repo root; Turborepo runs each task in every workspace that has it,
 |---|---|
 | `npm run dev` | Desktop app with hot reload (`tauri dev`) |
 | `npm run build` | Desktop release build + installers (`tauri build`) |
+| `npm run dev:landing` | The landing page (`apps/landing`) on 127.0.0.1:3200; `npm run build -w @dashboard/landing` writes a static site to `apps/landing/dist` |
 | `npm run dev:ui -w @dashboard/desktop` / `build:ui` | The desktop's Vite only (used by Tauri; it needs the Tauri runtime to work) |
 | `npm run install-app` | Install the desktop app into `/Applications` (macOS; see Quick start) |
 | `npm test` | Vitest unit tests in every workspace (`cd apps/desktop/src-tauri && cargo test` for the Rust side) |
@@ -263,6 +267,8 @@ apps/
     src-tauri/                      Rust: plugins (sql, http, opener, notification, global-shortcut,
                                     autostart, window-state, single-instance), keychain key,
                                     OAuth loopback
+  landing/     @dashboard/landing   Static marketing page (Vite + React), built on @dashboard/ui
+    src/content.ts                  All copy and facts; sections/ only lay it out
 ```
 
 **Dependency direction:** `apps → app → (ui, platform) → core`, and inside `@dashboard/app`: `routes → app → features → integrations → components`. Features don't import each other; `app/` combines them (`catalog.ts`, the composed pages) and fills the slots in `components/`. Inside `@dashboard/app`, `#/…` imports point at its own `src/`; other packages are imported by name (`@dashboard/ui/components/button`).

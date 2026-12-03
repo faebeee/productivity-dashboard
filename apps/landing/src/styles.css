@@ -1,0 +1,25 @@
+@import "@dashboard/ui/styles.css";
+
+/*
+ * The shared styles pin html/body to the window for the desktop frame
+ * (only the app's <main> scrolls). A web page scrolls normally.
+ */
+html,
+body,
+#root {
+	height: auto;
+	min-height: 100%;
+	overflow: visible;
+	overscroll-behavior: auto;
+}
+
+html {
+	scroll-behavior: smooth;
+	scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}
