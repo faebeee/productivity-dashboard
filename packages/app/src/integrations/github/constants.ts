@@ -16,6 +16,12 @@ const MY_READY_PRS = `${OPEN_PRS} author:@me draft:false`;
 /** Max repos whose releases are fetched (one API call each). */
 export const RELEASE_REPO_LIMIT = 10;
 
+/** Max repos whose workflow runs are fetched (one API call each, polled). */
+export const WORKFLOW_RUNS_REPO_LIMIT = 20;
+
+/** Completed runs kept per repo after fetching, newest first. */
+export const RECENT_WORKFLOW_RUNS_LIMIT = 10;
+
 /** PRs you were involved in since `date` (YYYY-MM-DD): used to detect your repos. */
 export const involvedPrsSince = (date: string) =>
 	`is:pr involves:@me updated:>=${date}`;

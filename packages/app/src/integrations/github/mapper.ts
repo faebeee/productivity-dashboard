@@ -1,6 +1,10 @@
 import type { Release } from "@dashboard/core/release";
 import { makeWorkItemId, type WorkItem } from "@dashboard/core/work-item";
-import type { GitHubRelease, GitHubSearchItem } from "./api/schemas";
+import type {
+	GitHubRelease,
+	GitHubSearchItem,
+	GitHubWorkflowRun,
+} from "./api/schemas";
 import { GITHUB_ID } from "./constants";
 import { prDetailRef } from "./detail";
 
@@ -65,5 +69,41 @@ export function toRelease(release: GitHubRelease, repo: string): Release {
 			? undefined
 			: (release.published_at ?? release.created_at),
 		tags,
+	};
+}
+
+export type WorkflowRunStatus = "queued" | "in_progress" | "completed";
+
+export interface WorkflowRun {
+	id: string;
+	repo: string;
+	name: string;
+	branch?: string;
+	status: WorkflowRunStatus;
+	conclusion?: string;
+	url: string;
+	startedAt?: string;
+	updatedAt: string;
+	actor?: { name: string; avatarUrl?: string };
+}
+
+/** Pure: GitHub Actions run → WorkflowRun. */
+export function toWorkflowRun(
+	run: GitHubWorkflowRun,
+	repo: string,
+): WorkflowRun {
+	return {
+		id: `${repo}#${run.id}`,
+		repo,
+		name: run.display_title?.trim() || run.name?.trim() || "Workflow run",
+		branch: run.head_branch ?? undefined,
+		status: (run.status as WorkflowRunStatus) ?? "completed",
+		conclusion: run.conclusion ?? undefined,
+		url: run.html_url,
+		startedAt: run.run_started_at ?? run.created_at,
+		updatedAt: run.updated_at,
+		actor: run.actor
+			? { name: run.actor.login, avatarUrl: run.actor.avatar_url }
+			: undefined,
 	};
 }

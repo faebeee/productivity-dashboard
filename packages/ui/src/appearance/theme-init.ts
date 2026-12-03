@@ -13,6 +13,9 @@ export const APPEARANCE_IDS = [
 	"technical",
 	"business",
 	"dot",
+	"cyberpunk",
+	"neumorphic",
+	"glass",
 ] as const;
 export type AppearanceId = (typeof APPEARANCE_IDS)[number];
 

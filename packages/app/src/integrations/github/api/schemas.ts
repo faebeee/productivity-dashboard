@@ -237,3 +237,27 @@ export const githubRepoSchema = z.object({ default_branch: z.string() });
 export type GitHubDependabotAlertList = z.infer<
 	typeof githubDependabotAlertListSchema
 >;
+
+/** GET /repos/{o}/{r}/actions/runs (only the fields we show). */
+export const githubWorkflowRunSchema = z.object({
+	id: z.number(),
+	name: z.string().nullable().optional(),
+	display_title: z.string().optional(),
+	status: z.string(),
+	conclusion: z.string().nullable().optional(),
+	html_url: z.string(),
+	run_started_at: z.string().nullable().optional(),
+	created_at: z.string(),
+	updated_at: z.string(),
+	head_branch: z.string().nullable().optional(),
+	event: z.string().optional(),
+	actor: githubUserSchema.nullable().optional(),
+});
+
+export const githubWorkflowRunListSchema = z.object({
+	total_count: z.number(),
+	workflow_runs: z.array(githubWorkflowRunSchema),
+});
+
+export type GitHubWorkflowRun = z.infer<typeof githubWorkflowRunSchema>;
+export type GitHubWorkflowRunList = z.infer<typeof githubWorkflowRunListSchema>;

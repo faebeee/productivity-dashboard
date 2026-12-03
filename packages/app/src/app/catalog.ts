@@ -39,4 +39,5 @@ export const defaultDashboard: readonly WidgetPlacement[] = [
 	{ type: "gmail.unread", x: 0, y: 18, w: 4, h: 12 },
 	{ type: "core.feed", x: 4, y: 18, w: 4, h: 12 },
 	{ type: "github.dependabot", x: 8, y: 18, w: 4, h: 12 },
+	{ type: "github.workflow-runs", x: 0, y: 30, w: 4, h: 10 },
 ];

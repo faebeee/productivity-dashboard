@@ -10,6 +10,7 @@ import {
 	fetchGitHubPullRequest,
 	fetchGitHubReleases,
 	fetchGitHubReviewRequests,
+	fetchGitHubWorkflowRuns,
 } from "./fetchers";
 
 const key = integrationQueryKey(GITHUB_ID);
@@ -54,5 +55,14 @@ export const githubQueries = {
 		queryOptions({
 			queryKey: [...key, "releases"],
 			queryFn: async () => unwrap(await fetchGitHubReleases()),
+		}),
+
+	/** Running and recently completed GitHub Actions runs across your watched repos. */
+	workflowRuns: () =>
+		queryOptions({
+			queryKey: [...key, "workflow-runs"],
+			queryFn: async () => unwrap(await fetchGitHubWorkflowRuns()),
+			// Runs change state while in progress; poll for a near-live view.
+			refetchInterval: 30_000,
 		}),
 };

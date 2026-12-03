@@ -1,5 +1,7 @@
 /** Freshness presets for API clients' `ttl` option. */
 export const TTL = {
+	/** Live state that's polled (running jobs, build status). */
+	live: 10_000,
 	/** Lists that change often (search results, inboxes, calendars). */
 	list: 2 * 60_000,
 	/** Things that change rarely (releases, versions, thread metadata). */

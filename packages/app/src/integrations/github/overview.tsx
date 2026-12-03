@@ -6,6 +6,7 @@ import {
 	GitCommitHorizontal,
 	GitPullRequest,
 	GitPullRequestDraft,
+	PlayCircle,
 	Rocket,
 	ShieldAlert,
 	Tag,
@@ -28,6 +29,7 @@ import { RECENT_COMMIT_DAYS } from "./fetchers";
 import { githubQueries } from "./queries";
 import { RecentCommits } from "./recent-commits";
 import { PR_SIGNAL_LABELS } from "./service";
+import { WorkflowRuns } from "./workflow-runs-view";
 
 const upcoming = (releases: Release[]) =>
 	releases.filter((r) => r.state === "upcoming");
@@ -57,6 +59,7 @@ export function GitHubOverview() {
 	const releases = useQuery(githubQueries.releases());
 	const commits = useQuery(githubQueries.recentCommits());
 	const dependabot = useQuery(githubQueries.dependabotAlerts());
+	const workflowRuns = useQuery(githubQueries.workflowRuns());
 
 	return (
 		<div className="space-y-6">
@@ -97,9 +100,30 @@ export function GitHubOverview() {
 						return latest ? `Latest: ${latest.name}` : "Nothing shipped";
 					}}
 				/>
+				<StatTile
+					label="Running actions"
+					icon={PlayCircle}
+					query={workflowRuns}
+					value={(r) => r.running.length}
+					hint={(r) =>
+						r.running.length > 0
+							? `Across ${new Set(r.running.map((run) => run.repo)).size} repo(s)`
+							: "Nothing running right now"
+					}
+				/>
 			</StatGrid>
-
 			<div className="grid gap-4 xl:grid-cols-2">
+				<OverviewSection
+					title="Actions"
+					icon={PlayCircle}
+					query={workflowRuns}
+					count={(r) => r.running.length}
+					isEmpty={(r) => r.running.length === 0 && r.recent.length === 0}
+					emptyMessage="No workflow runs."
+					className="xl:col-span-2"
+				>
+					{(r) => <WorkflowRuns result={r} />}
+				</OverviewSection>
 				<OverviewSection
 					title="Review requests"
 					icon={GitPullRequest}

@@ -8,6 +8,7 @@ import {
 	githubCommits,
 	githubReleaseService,
 	githubService,
+	githubWorkflowRunsService,
 } from "./integration";
 
 /** Entry points for the UI. They run in-process and return a Result. */
@@ -43,4 +44,9 @@ export const fetchGitHubReleases = () =>
 		sortReleases(
 			await githubReleaseService(ctx).releases(recentReleaseQuery()),
 		),
+	);
+
+export const fetchGitHubWorkflowRuns = () =>
+	withIntegration(githubBackend, (ctx) =>
+		githubWorkflowRunsService(ctx).list(),
 	);

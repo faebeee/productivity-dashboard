@@ -17,6 +17,7 @@ import {
 	githubReviewListSchema,
 	githubSearchResponseSchema,
 	githubUserSchema,
+	githubWorkflowRunListSchema,
 } from "./schemas";
 
 /** Thin, typed wrapper over the GitHub REST API. No mapping, no policy. */
@@ -43,6 +44,8 @@ export function createGitHubApi(accessToken: string, fetch?: FetchFn) {
 				[/\/releases$/, TTL.slow],
 				// Security alerts and the repo list change slowly.
 				[/\/dependabot\/alerts$|^\/user\/repos$/, TTL.slow],
+				// Workflow runs change state while they're running; poll often.
+				[/\/actions\/runs$/, TTL.live],
 			],
 			TTL.list,
 		),
@@ -166,6 +169,14 @@ export function createGitHubApi(accessToken: string, fetch?: FetchFn) {
 				{ per_page: perPage },
 			);
 		},
+
+		/** GitHub Actions workflow runs of one repository, newest first. */
+		workflowRuns: (repoFullName: string, perPage = 20) =>
+			http.get(
+				`${repoPath(repoFullName)}/actions/runs`,
+				githubWorkflowRunListSchema,
+				{ per_page: perPage },
+			),
 	};
 }
 

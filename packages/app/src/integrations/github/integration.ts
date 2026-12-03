@@ -26,6 +26,7 @@ import { createGitHubReleaseService } from "./releases";
 import { loadRepoOptions, withRepoFilter } from "./repo-filter";
 import { createGitHubService } from "./service";
 import { awaitingReviewToWaiting } from "./waiting";
+import { createGitHubWorkflowRunsService } from "./workflow-runs";
 
 /** Which repositories feed the app (Preferences → GitHub). */
 export const REPOSITORIES_SETTING: ChoiceListSetting = {
@@ -69,6 +70,9 @@ export async function githubCommits(
 
 export const githubReleaseService = (ctx: IntegrationContext) =>
 	createGitHubReleaseService(githubApi(ctx));
+
+export const githubWorkflowRunsService = (ctx: IntegrationContext) =>
+	createGitHubWorkflowRunsService(githubApi(ctx));
 
 export const githubBackend: IntegrationBackend = {
 	id: GITHUB_ID,

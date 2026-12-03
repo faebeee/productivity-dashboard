@@ -1,5 +1,10 @@
 import type { IntegrationManifest } from "@dashboard/core/integration";
-import { GitPullRequest, GitPullRequestDraft, ShieldAlert } from "lucide-react";
+import {
+	GitPullRequest,
+	GitPullRequestDraft,
+	PlayCircle,
+	ShieldAlert,
+} from "lucide-react";
 import { createWorkItemWidget } from "#/components/widget-kit/create-work-item-widget";
 import { GITHUB_ID } from "./constants";
 import { DependabotWidget } from "./dependabot-view";
@@ -7,6 +12,7 @@ import { GitHubOverview } from "./overview";
 import { PullRequestDetailView } from "./pull-request-detail-view";
 import { githubQueries } from "./queries";
 import { githubSetupGuide } from "./setup-guide";
+import { WorkflowRunsWidget } from "./workflow-runs-view";
 
 export const githubManifest: IntegrationManifest = {
 	id: GITHUB_ID,
@@ -51,6 +57,17 @@ export const githubManifest: IntegrationManifest = {
 			defaultSize: { w: 4, h: 10 },
 			minSize: { w: 3, h: 5 },
 			Component: DependabotWidget,
+		},
+		{
+			type: "github.workflow-runs",
+			title: "Actions",
+			description:
+				"Currently running and recently completed GitHub Actions workflow runs across your watched repositories.",
+			integrationId: GITHUB_ID,
+			icon: PlayCircle,
+			defaultSize: { w: 4, h: 10 },
+			minSize: { w: 3, h: 5 },
+			Component: WorkflowRunsWidget,
 		},
 	],
 };

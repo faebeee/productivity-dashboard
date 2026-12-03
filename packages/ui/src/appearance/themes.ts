@@ -21,13 +21,21 @@ export interface ThemeInfo {
 	/** Preview colours; must match themes.css / styles.css. */
 	light: Swatch;
 	dark: Swatch;
-	texture?: "grid" | "dots";
+	texture?: "grid" | "dots" | "scanlines" | "mesh";
+	/** Display type is set in capitals. */
+	uppercaseDisplay?: boolean;
+	/**
+	 * soft: surfaces rise out of the background with paired shadows.
+	 * glass: surfaces are frosted and see-through.
+	 */
+	surface?: "soft" | "glass";
 }
 
 const SYSTEM = "ui-sans-serif, system-ui, sans-serif";
 const INTER = "'Inter Variable', ui-sans-serif, system-ui, sans-serif";
 const MONO = "'JetBrains Mono Variable', ui-monospace, monospace";
 const DOTO = "'Doto Variable', ui-monospace, monospace";
+const ORBITRON = "'Orbitron Variable', ui-sans-serif, system-ui, sans-serif";
 
 export const THEMES: ThemeInfo[] = [
 	{
@@ -113,6 +121,7 @@ export const THEMES: ThemeInfo[] = [
 		displayFont: DOTO,
 		radius: "16px",
 		texture: "dots",
+		uppercaseDisplay: true,
 		light: {
 			background: "oklch(0.965 0 0)",
 			card: "oklch(1 0 0)",
@@ -128,6 +137,86 @@ export const THEMES: ThemeInfo[] = [
 			muted: "oklch(0.2 0 0)",
 			primary: "oklch(0.96 0 0)",
 			accent: "oklch(0.65 0.22 27)",
+		},
+	},
+	{
+		id: "cyberpunk",
+		name: "Cyberpunk",
+		description:
+			"Neon magenta and cyan on midnight, scanlines, sharp edges and glowing type.",
+		font: MONO,
+		displayFont: ORBITRON,
+		radius: "0px",
+		texture: "scanlines",
+		uppercaseDisplay: true,
+		light: {
+			background: "oklch(0.97 0.012 300)",
+			card: "oklch(0.995 0.005 300)",
+			foreground: "oklch(0.2 0.06 290)",
+			muted: "oklch(0.93 0.02 300)",
+			primary: "oklch(0.56 0.26 340)",
+			accent: "oklch(0.62 0.15 205)",
+		},
+		dark: {
+			background: "oklch(0.13 0.035 290)",
+			card: "oklch(0.17 0.045 290)",
+			foreground: "oklch(0.93 0.04 200)",
+			muted: "oklch(0.22 0.05 290)",
+			primary: "oklch(0.7 0.28 340)",
+			accent: "oklch(0.85 0.16 200)",
+		},
+	},
+	{
+		id: "neumorphic",
+		name: "Neumorphic",
+		description:
+			"Soft, extruded surfaces of one colour, pressed-in inputs and rounded shapes.",
+		font: INTER,
+		displayFont: INTER,
+		radius: "16px",
+		surface: "soft",
+		light: {
+			background: "oklch(0.93 0.01 260)",
+			card: "oklch(0.93 0.01 260)",
+			foreground: "oklch(0.3 0.03 265)",
+			muted: "oklch(0.9 0.012 260)",
+			primary: "oklch(0.55 0.15 275)",
+			accent: "oklch(0.68 0.12 175)",
+		},
+		dark: {
+			background: "oklch(0.27 0.012 265)",
+			card: "oklch(0.27 0.012 265)",
+			foreground: "oklch(0.9 0.01 265)",
+			muted: "oklch(0.3 0.014 265)",
+			primary: "oklch(0.74 0.12 275)",
+			accent: "oklch(0.76 0.11 175)",
+		},
+	},
+	{
+		id: "glass",
+		name: "Glass",
+		description:
+			"Frosted, see-through panels floating over a soft colour gradient.",
+		font: INTER,
+		displayFont: INTER,
+		radius: "18px",
+		texture: "mesh",
+		surface: "glass",
+		light: {
+			background: "oklch(0.95 0.025 285)",
+			card: "oklch(1 0 0 / 0.5)",
+			foreground: "oklch(0.22 0.04 280)",
+			muted: "oklch(1 0 0 / 0.4)",
+			primary: "oklch(0.52 0.2 285)",
+			accent: "oklch(0.7 0.17 350)",
+		},
+		dark: {
+			background: "oklch(0.17 0.04 280)",
+			card: "oklch(1 0 0 / 0.08)",
+			foreground: "oklch(0.95 0.01 280)",
+			muted: "oklch(1 0 0 / 0.07)",
+			primary: "oklch(0.8 0.12 290)",
+			accent: "oklch(0.72 0.17 350)",
 		},
 	},
 ];
