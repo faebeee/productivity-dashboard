@@ -85,6 +85,16 @@ staging="$(mktemp -d "$dest/.install-$product_name.XXXXXX")"
 trap 'rm -rf "$staging"' EXIT
 ditto "$source_app" "$staging/$app_name"
 xattr -dr com.apple.quarantine "$staging/$app_name" 2>/dev/null || true
+
+# Sign with a stable local certificate instead of the build's ad-hoc
+# signature, so the Keychain recognises every build as the same app and the
+# encryption keys (and the secrets they protect) stay readable.
+signing_hash="$("$DESKTOP_DIR/scripts/setup-signing.sh")"
+echo "==> Signing with the local certificate"
+codesign --force --sign "$signing_hash" --identifier "$bundle_id" \
+	"$staging/$app_name/Contents/MacOS/"*
+codesign --force --sign "$signing_hash" --identifier "$bundle_id" "$staging/$app_name"
+codesign --verify --strict "$staging/$app_name"
 rm -rf "$target_app"
 mv "$staging/$app_name" "$target_app"
 

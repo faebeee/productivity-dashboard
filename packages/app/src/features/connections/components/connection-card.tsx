@@ -21,7 +21,11 @@ import { useState } from "react";
 import { SyncLine } from "#/components/widget-kit/sync-status";
 import { describeConnectError, isCancelled } from "../connect-errors";
 import type { IntegrationStatus } from "../fetchers";
-import { useConnectIntegration, useDisconnectIntegration } from "../queries";
+import {
+	useConnectIntegration,
+	useDisconnectIntegration,
+	useResetOAuthClient,
+} from "../queries";
 import { OAuthClientForm } from "./oauth-client-form";
 import { OAuthSetupHint } from "./oauth-setup-hint";
 import { SetupWizard } from "./setup-wizard";
@@ -47,6 +51,10 @@ export function ConnectionCard({
 	const configured = status?.configured ?? false;
 	const client = status?.oauthClient;
 	const showClientForm = client && (!configured || editingClient);
+	const resetClient = useResetOAuthClient({
+		oauthClientId: client?.id ?? "",
+		integrationIds: [integration.id, ...(client?.sharedWith ?? [])],
+	});
 
 	return (
 		<Card>
@@ -95,6 +103,17 @@ export function ConnectionCard({
 						<AlertDescription>
 							{describeConnectError(connect.error)}
 						</AlertDescription>
+					</Alert>
+				)}
+
+				{client?.builtIn && !editingClient && (
+					<p>Uses the built-in {client.label}.</p>
+				)}
+				{resetClient.error && (
+					<Alert variant="destructive">
+						<CircleAlert />
+						<AlertTitle>Could not switch to the built-in app</AlertTitle>
+						<AlertDescription>{String(resetClient.error)}</AlertDescription>
 					</Alert>
 				)}
 
@@ -168,14 +187,28 @@ export function ConnectionCard({
 						Disconnect
 					</Button>
 				)}
+				{configured &&
+					!editingClient &&
+					client?.hasBuiltIn &&
+					!client.builtIn && (
+						<Button
+							variant="ghost"
+							size="sm"
+							className="ml-auto"
+							disabled={resetClient.isPending}
+							onClick={() => resetClient.mutate()}
+						>
+							Use built-in OAuth app
+						</Button>
+					)}
 				{configured && !editingClient && (
 					<Button
 						variant="ghost"
 						size="sm"
-						className="ml-auto"
+						className={client?.hasBuiltIn && !client.builtIn ? "" : "ml-auto"}
 						onClick={() => setEditingClient(true)}
 					>
-						Edit OAuth client
+						{client?.builtIn ? "Use own OAuth app" : "Edit OAuth client"}
 					</Button>
 				)}
 			</CardFooter>

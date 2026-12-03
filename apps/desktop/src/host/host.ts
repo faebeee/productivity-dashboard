@@ -32,6 +32,7 @@ export function createTauriHost({ navigate }: TauriHostOptions): Host {
 	const openExternal = (url: string) => openUrl(url);
 	return {
 		fetch: withoutOrigin(tauriFetch),
+		builtInOAuthClients: __BUILT_IN_OAUTH_CLIENTS__,
 
 		async openDatabase() {
 			return createPluginSqlDriver(await Database.load(DATABASE_URL));

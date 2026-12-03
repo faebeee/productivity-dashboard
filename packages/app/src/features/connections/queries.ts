@@ -10,6 +10,7 @@ import {
 	connectIntegration,
 	disconnectIntegration,
 	fetchIntegrationStatuses,
+	resetOAuthClientToBuiltIn,
 	saveOAuthClient,
 } from "./fetchers";
 
@@ -60,6 +61,18 @@ export function useSaveOAuthClient(input: {
 	return useMutation({
 		mutationFn: (credentials: OAuthClientCredentials) =>
 			saveOAuthClient(input.oauthClientId, credentials),
+		onSuccess: () => refresh(input.integrationIds),
+	});
+}
+
+/** Drops the user's OAuth client so the built-in one is used again. */
+export function useResetOAuthClient(input: {
+	oauthClientId: string;
+	integrationIds: string[];
+}) {
+	const refresh = useRefreshIntegration();
+	return useMutation({
+		mutationFn: () => resetOAuthClientToBuiltIn(input.oauthClientId),
 		onSuccess: () => refresh(input.integrationIds),
 	});
 }

@@ -9,6 +9,7 @@ import {
 import {
 	createDrizzleOAuthClientRepository,
 	type OAuthClientRepository,
+	withBuiltInOAuthClients,
 } from "./oauth-client-repository";
 
 let driver: ReturnType<typeof createMemorySqlDriver>;
@@ -110,7 +111,7 @@ describe("drizzle oauth client repository", () => {
 			clientSecret: "secret-1",
 		});
 		await expect(clients.list()).resolves.toEqual([
-			{ id: "google", clientId: "id-1" },
+			{ id: "google", clientId: "id-1", builtIn: false, hasBuiltIn: false },
 		]);
 		const raw = driver.db
 			.prepare("SELECT client_secret FROM oauth_clients")
@@ -123,6 +124,41 @@ describe("drizzle oauth client repository", () => {
 		await clients.save("github", { clientId: "a", clientSecret: "b" });
 		await clients.delete("github");
 		await expect(clients.get("github")).resolves.toBeNull();
+	});
+});
+
+describe("built-in oauth clients", () => {
+	it("are used until the user saves an override, and again after deleting it", async () => {
+		const withBuiltIns = withBuiltInOAuthClients(clients, {
+			github: { clientId: "built-in-id", clientSecret: "built-in-secret" },
+		});
+		await expect(withBuiltIns.get("github")).resolves.toEqual({
+			clientId: "built-in-id",
+			clientSecret: "built-in-secret",
+		});
+		await expect(withBuiltIns.list()).resolves.toEqual([
+			{
+				id: "github",
+				clientId: "built-in-id",
+				builtIn: true,
+				hasBuiltIn: true,
+			},
+		]);
+
+		await withBuiltIns.save("github", { clientId: "own", clientSecret: "s" });
+		await expect(withBuiltIns.get("github")).resolves.toEqual({
+			clientId: "own",
+			clientSecret: "s",
+		});
+		await expect(withBuiltIns.list()).resolves.toEqual([
+			{ id: "github", clientId: "own", builtIn: false, hasBuiltIn: true },
+		]);
+
+		await withBuiltIns.delete("github");
+		await expect(withBuiltIns.get("github")).resolves.toMatchObject({
+			clientId: "built-in-id",
+		});
+		await expect(withBuiltIns.get("google")).resolves.toBeNull();
 	});
 });
 

@@ -1,8 +1,9 @@
+import { fileURLToPath } from "node:url";
 import { themeInitScript } from "@dashboard/ui/appearance/theme-init";
 import tailwindcss from "@tailwindcss/vite";
 import { devtools } from "@tanstack/devtools-vite";
 import viteReact from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 
 /** Applies the stored theme before first paint (no flash of the wrong theme). */
 const themeInit = (): Plugin => ({
@@ -18,7 +19,30 @@ const themeInit = (): Plugin => ({
 const DEV_HOST = "127.0.0.1";
 const DEV_PORT = 3100;
 
-export default defineConfig({
+const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+
+/**
+ * Built-in OAuth apps, from `DASHBOARD_<CLIENT>_CLIENT_ID` and
+ * `DASHBOARD_<CLIENT>_CLIENT_SECRET` in the repo's `.env` (or the
+ * environment), e.g. DASHBOARD_GITHUB_CLIENT_ID → the "github" client.
+ * They're compiled into the app: anyone with the build can read them.
+ */
+function builtInOAuthClients(mode: string) {
+	const env = loadEnv(mode, REPO_ROOT, "DASHBOARD_");
+	const clients: Record<string, { clientId: string; clientSecret: string }> =
+		{};
+	for (const [name, clientId] of Object.entries(env)) {
+		const match = /^DASHBOARD_([A-Z0-9_]+)_CLIENT_ID$/.exec(name);
+		if (!match?.[1] || !clientId.trim()) continue;
+		clients[match[1].toLowerCase().replaceAll("_", "-")] = {
+			clientId: clientId.trim(),
+			clientSecret: (env[`DASHBOARD_${match[1]}_CLIENT_SECRET`] ?? "").trim(),
+		};
+	}
+	return clients;
+}
+
+export default defineConfig(({ mode }) => ({
 	resolve: { tsconfigPaths: true },
 	clearScreen: false,
 	server: {
@@ -29,5 +53,8 @@ export default defineConfig({
 		watch: { ignored: ["**/src-tauri/**"] },
 	},
 	envPrefix: ["VITE_", "TAURI_ENV_"],
+	define: {
+		__BUILT_IN_OAUTH_CLIENTS__: JSON.stringify(builtInOAuthClients(mode)),
+	},
 	plugins: [devtools(), tailwindcss(), viteReact(), themeInit()],
-});
+}));

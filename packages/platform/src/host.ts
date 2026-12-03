@@ -23,6 +23,11 @@ export interface Host {
 	 * among them: they live in `tokenVault`.
 	 */
 	loadEncryptionKey(): Promise<Uint8Array>;
+	/**
+	 * OAuth apps that ship with the build, keyed by OAuthClientRef.id (e.g.
+	 * "github"). Used when the user hasn't saved their own.
+	 */
+	builtInOAuthClients?: Readonly<Record<string, OAuthClientCredentials>>;
 	/** Holds OAuth tokens outside this code and makes the API calls with them. */
 	tokenVault: TokenVault;
 	/**

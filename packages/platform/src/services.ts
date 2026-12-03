@@ -38,6 +38,7 @@ import {
 import {
 	createDrizzleOAuthClientRepository,
 	type OAuthClientRepository,
+	withBuiltInOAuthClients,
 } from "./repositories/oauth-client-repository";
 import {
 	createDrizzleStreamDismissalRepository,
@@ -139,7 +140,10 @@ export async function createServices(host: Host): Promise<Services> {
 		onEvent: syncStatus.record,
 	});
 	setDefaultHttpCache(httpCache);
-	const oauthClients = createDrizzleOAuthClientRepository(db, cipher);
+	const oauthClients = withBuiltInOAuthClients(
+		createDrizzleOAuthClientRepository(db, cipher),
+		host.builtInOAuthClients ?? {},
+	);
 	const aiSummaries = createDrizzleAiSummaryRepository(db, cipher);
 	void aiSummaries
 		.prune(new Date(Date.now() - SUMMARY_RETENTION_MS))

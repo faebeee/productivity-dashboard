@@ -30,6 +30,10 @@ Then open **Integrations**, enter the OAuth client for each provider, and click 
 
 To install the desktop app on macOS, run `npm run install-app`. It copies the last build into `/Applications` (building first if there is none), and quits and replaces a running copy. Your data stays. Options: `--build` rebuilds first (only the `.app`, no DMG), `--user` installs into `~/Applications`, `--dir <path>` installs elsewhere, `--open` launches it afterwards. Pass them after `--`, e.g. `npm run install-app -- --build --open`.
 
+Built-in OAuth apps: put `DASHBOARD_<CLIENT>_CLIENT_ID` and `DASHBOARD_<CLIENT>_CLIENT_SECRET` in the repo's `.env` (e.g. `DASHBOARD_GITHUB_CLIENT_ID`; `<CLIENT>` is the OAuth client id: `GITHUB`, `GOOGLE`, `ATLASSIAN`, `SENTRY`, `MICROSOFT`). They're compiled into the build and used unless you save your own OAuth app on the Integrations page; **Use built-in OAuth app** removes yours again. Anyone with the build can extract them, so don't hand builds out with secrets you want to keep private.
+
+The install script signs the app with a self-signed certificate ("Productivity Dashboard Local Signing", created in your login keychain on first run by `apps/desktop/scripts/setup-signing.sh`). Without it, every build gets a new ad-hoc identity and the Keychain stops handing it the encryption keys, so client secrets, LLM keys and tokens look lost after an update. The first time a signed build runs, macOS asks once per key: choose **Always Allow**.
+
 ## Plan your day
 
 - **Today** (top of the sidebar) shows:

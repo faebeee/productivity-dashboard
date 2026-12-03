@@ -8,6 +8,10 @@ import { oauthClients } from "../db/schema";
 export interface OAuthClientSummary {
 	id: string;
 	clientId: string;
+	/** The app's built-in OAuth app is in use (no override saved). */
+	builtIn: boolean;
+	/** The build has a built-in OAuth app for this id. */
+	hasBuiltIn: boolean;
 }
 
 /** The user's own OAuth apps (client id + secret), keyed by OAuthClientRef.id. */
@@ -36,11 +40,12 @@ export function createDrizzleOAuthClientRepository(
 			};
 		},
 
-		list() {
-			return db
+		async list() {
+			const rows = await db
 				.select({ id: oauthClients.id, clientId: oauthClients.clientId })
 				.from(oauthClients)
 				.all();
+			return rows.map((row) => ({ ...row, builtIn: false, hasBuiltIn: false }));
 		},
 
 		async save(id, { clientId, clientSecret }) {
@@ -59,5 +64,43 @@ export function createDrizzleOAuthClientRepository(
 		async delete(id) {
 			await db.delete(oauthClients).where(eq(oauthClients.id, id)).run();
 		},
+	};
+}
+
+/**
+ * OAuth apps baked into the build, keyed by OAuthClientRef.id. A client the
+ * user saved overrides the built-in one; deleting it falls back again.
+ */
+export type BuiltInOAuthClients = Readonly<
+	Record<string, OAuthClientCredentials>
+>;
+
+export function withBuiltInOAuthClients(
+	stored: OAuthClientRepository,
+	builtIns: BuiltInOAuthClients,
+): OAuthClientRepository {
+	const builtIn = (id: string) =>
+		Object.hasOwn(builtIns, id) && builtIns[id]?.clientId ? builtIns[id] : null;
+	return {
+		async get(id) {
+			return (await stored.get(id)) ?? builtIn(id);
+		},
+		async list() {
+			const saved = (await stored.list()).map((s) => ({
+				...s,
+				hasBuiltIn: Boolean(builtIn(s.id)),
+			}));
+			const fallbacks = Object.keys(builtIns)
+				.filter((id) => builtIn(id) && !saved.some((s) => s.id === id))
+				.map((id) => ({
+					id,
+					clientId: builtIn(id)?.clientId ?? "",
+					builtIn: true,
+					hasBuiltIn: true,
+				}));
+			return [...saved, ...fallbacks];
+		},
+		save: stored.save,
+		delete: stored.delete,
 	};
 }

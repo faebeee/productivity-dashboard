@@ -30,6 +30,10 @@ export interface IntegrationStatus {
 		clientId: string | null;
 		/** Other integrations that use the same OAuth client. */
 		sharedWith: string[];
+		/** The built-in OAuth app is in use. */
+		builtIn: boolean;
+		/** A built-in OAuth app exists (an override can be removed). */
+		hasBuiltIn: boolean;
 	};
 }
 
@@ -53,6 +57,8 @@ export async function fetchIntegrationStatuses(): Promise<IntegrationStatus[]> {
 			oauthClient: {
 				...backend.oauthClient,
 				clientId: client?.clientId ?? null,
+				builtIn: client?.builtIn ?? false,
+				hasBuiltIn: client?.hasBuiltIn ?? false,
 				sharedWith: integrationBackends
 					.filter(
 						(other) =>
@@ -117,4 +123,11 @@ export async function saveOAuthClient(
 		throw new Error("Client ID and client secret are required.");
 	}
 	await (await getServices()).oauthClients.save(oauthClientId, credentials);
+}
+
+/** Removes the saved OAuth client, so the built-in one is used again. */
+export async function resetOAuthClientToBuiltIn(
+	oauthClientId: string,
+): Promise<void> {
+	await (await getServices()).oauthClients.delete(oauthClientId);
 }
