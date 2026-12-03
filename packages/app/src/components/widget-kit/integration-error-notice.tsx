@@ -4,7 +4,13 @@ import {
 } from "@dashboard/core/result";
 import { Button } from "@dashboard/ui/components/button";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, PlugZap, RefreshCw, Timer } from "lucide-react";
+import {
+	AlertTriangle,
+	PlugZap,
+	PowerOff,
+	RefreshCw,
+	Timer,
+} from "lucide-react";
 
 interface IntegrationErrorNoticeProps {
 	error: unknown;
@@ -58,6 +64,20 @@ export function IntegrationErrorNotice({
 					{info.kind === "unauthorized"
 						? info.message
 						: "Connect this account to see data here."}
+				</Notice>
+			);
+		case "disabled":
+			return (
+				<Notice
+					icon={PowerOff}
+					title="Turned off in this context"
+					action={
+						<Button asChild size="sm" variant="outline">
+							<Link to="/settings/preferences">Contexts</Link>
+						</Button>
+					}
+				>
+					{info.message}
 				</Notice>
 			);
 		case "rate_limited":

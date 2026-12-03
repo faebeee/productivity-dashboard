@@ -4,7 +4,10 @@ import {
 	type Dismissal,
 } from "@dashboard/core/dismissal";
 import { unwrap } from "@dashboard/core/result";
-import { withIntegration } from "@dashboard/platform/integration-runner";
+import {
+	activeIntegrationIds,
+	withIntegration,
+} from "@dashboard/platform/integration-runner";
 import { getServices } from "@dashboard/platform/services";
 import { integrationBackends } from "#/integrations/runtime-registry";
 import { type AttentionResult, aggregateAttention } from "./aggregate";
@@ -12,11 +15,7 @@ import { type AttentionResult, aggregateAttention } from "./aggregate";
 /** Everything that needs attention soon, from every connected integration. */
 export async function fetchAttention(): Promise<AttentionResult> {
 	const now = new Date();
-	const connected = new Set(
-		(await (await getServices()).connections.list()).map(
-			(c) => c.integrationId,
-		),
-	);
+	const connected = await activeIntegrationIds();
 	const sources = integrationBackends.flatMap((backend) => {
 		const getAttentionItems = backend.getAttentionItems;
 		if (!getAttentionItems || !connected.has(backend.id)) return [];

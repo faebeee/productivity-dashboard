@@ -4,7 +4,14 @@ import {
 } from "@dashboard/core/calendar-event";
 import { unwrap } from "@dashboard/core/result";
 import type { NewTodayItem, TodayItem } from "@dashboard/core/today";
-import { withIntegration } from "@dashboard/platform/integration-runner";
+import {
+	activeIntegrationIds,
+	withIntegration,
+} from "@dashboard/platform/integration-runner";
+import {
+	activeContext,
+	viewedContextIds,
+} from "@dashboard/platform/preferences";
 import { getServices } from "@dashboard/platform/services";
 import { integrationBackends } from "#/integrations/runtime-registry";
 import { type Collected, collectFromSources } from "#/lib/collect-sources";
@@ -17,17 +24,17 @@ const startOfToday = () => {
 
 /** Open items (they carry over) plus what you finished today. */
 export async function fetchToday(): Promise<TodayItem[]> {
-	return (await getServices()).today.list(startOfToday());
+	return (await getServices()).today.list(viewedContextIds(), startOfToday());
 }
 
 /** Items you ticked off since `since` (daily review). */
 export async function fetchCompletedSince(since: Date): Promise<TodayItem[]> {
-	return (await getServices()).today.completedSince(since);
+	return (await getServices()).today.completedSince(viewedContextIds(), since);
 }
 
 export async function addToToday(item: NewTodayItem): Promise<TodayItem> {
 	if (!item.title.trim()) throw new Error("Write something first.");
-	return (await getServices()).today.add(item);
+	return (await getServices()).today.add(activeContext().id, item);
 }
 
 export async function setTodayDone(id: string, done: boolean): Promise<void> {
@@ -47,11 +54,7 @@ export async function fetchAgenda(
 	const to = new Date(from);
 	to.setDate(to.getDate() + 1);
 
-	const connected = new Set(
-		(await (await getServices()).connections.list()).map(
-			(c) => c.integrationId,
-		),
-	);
+	const connected = await activeIntegrationIds();
 	const sources = integrationBackends.flatMap((backend) => {
 		const getAgenda = backend.getAgenda;
 		if (!getAgenda || !connected.has(backend.id)) return [];

@@ -69,6 +69,8 @@ export const todayItems = sqliteTable("today_items", {
 	detailRef: text("detail_ref"),
 	/** Repository or project of the pinned item (daily review filter). */
 	project: text("project"),
+	/** The context (Preferences → Contexts) whose list it is on. */
+	contextId: text("context_id").notNull().default("default"),
 	done: integer("done", { mode: "boolean" }).notNull().default(false),
 	doneAt: integer("done_at", { mode: "timestamp_ms" }),
 	createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

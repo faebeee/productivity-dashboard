@@ -3,7 +3,8 @@ import {
 	stringListSetting,
 } from "@dashboard/core/integration";
 import {
-	integrationSettingsFor,
+	activeContext,
+	contextIntegrationSettings,
 	preferences,
 	setIntegrationSetting,
 } from "@dashboard/platform/preferences";
@@ -24,7 +25,7 @@ export function IntegrationSettings({
 		<div className="divide-y rounded-xl border bg-card shadow-xs">
 			{(backend.settings ?? []).map((setting) => {
 				const value = stringListSetting(
-					integrationSettingsFor(backend, prefs),
+					contextIntegrationSettings(backend, activeContext(prefs)),
 					setting,
 				);
 				const save = (next: string[]) => {

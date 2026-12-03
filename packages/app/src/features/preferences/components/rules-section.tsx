@@ -8,7 +8,11 @@ import {
 	type WaitingRules,
 	waitingRulesSchema,
 } from "@dashboard/core/waiting";
-import { preferences } from "@dashboard/platform/preferences";
+import {
+	activeContext,
+	preferences,
+	updateContext,
+} from "@dashboard/platform/preferences";
 import { useState, useSyncExternalStore } from "react";
 import {
 	ListRule,
@@ -88,6 +92,7 @@ function waitingProblem(rules: WaitingRules): string | null {
 /** Editable thresholds for Urgent and Waiting. */
 export function RulesSection() {
 	const prefs = useSyncExternalStore(preferences.subscribe, preferences.get);
+	const rules = activeContext(prefs);
 	const [error, setError] = useState<{ group: string; message: string } | null>(
 		null,
 	);
@@ -96,7 +101,7 @@ export function RulesSection() {
 
 	const saveAttention = (patch: Partial<AttentionRules>) => {
 		const next = attentionRulesSchema.safeParse({
-			...prefs.attentionRules,
+			...rules.attentionRules,
 			...patch,
 		});
 		const problem = next.success
@@ -107,14 +112,14 @@ export function RulesSection() {
 			return false;
 		}
 		setError(null);
-		preferences.set("attentionRules", next.data);
+		updateContext({ attentionRules: next.data });
 		void refresh();
 		return true;
 	};
 
 	const saveWaiting = (patch: Partial<WaitingRules>) => {
 		const next = waitingRulesSchema.safeParse({
-			...prefs.waitingRules,
+			...rules.waitingRules,
 			...patch,
 		});
 		const problem = next.success
@@ -125,7 +130,7 @@ export function RulesSection() {
 			return false;
 		}
 		setError(null);
-		preferences.set("waitingRules", next.data);
+		updateContext({ waitingRules: next.data });
 		void refresh();
 		return true;
 	};
@@ -136,7 +141,7 @@ export function RulesSection() {
 				title="Urgent"
 				description="When something shows up on Urgent, in the menu bar and in notifications."
 				onReset={() => {
-					preferences.set("attentionRules", DEFAULT_ATTENTION_RULES);
+					updateContext({ attentionRules: DEFAULT_ATTENTION_RULES });
 					setError(null);
 					void refresh();
 				}}
@@ -147,18 +152,18 @@ export function RulesSection() {
 						key={field.key}
 						label={field.label}
 						unit={field.unit}
-						value={prefs.attentionRules[field.key]}
+						value={rules.attentionRules[field.key]}
 						onCommit={(value) => saveAttention({ [field.key]: value })}
 					/>
 				))}
 				<ListRule
 					label="Critical priorities (→ Today)"
-					value={prefs.attentionRules.criticalPriorities}
+					value={rules.attentionRules.criticalPriorities}
 					onCommit={(value) => saveAttention({ criticalPriorities: value })}
 				/>
 				<ListRule
 					label="High priorities (→ When you can)"
-					value={prefs.attentionRules.highPriorities}
+					value={rules.attentionRules.highPriorities}
 					onCommit={(value) => saveAttention({ highPriorities: value })}
 				/>
 			</RuleGroup>
@@ -167,7 +172,7 @@ export function RulesSection() {
 				title="Waiting"
 				description="When something counts as waiting on other people."
 				onReset={() => {
-					preferences.set("waitingRules", DEFAULT_WAITING_RULES);
+					updateContext({ waitingRules: DEFAULT_WAITING_RULES });
 					setError(null);
 					void refresh();
 				}}
@@ -178,7 +183,7 @@ export function RulesSection() {
 						key={field.key}
 						label={field.label}
 						unit={field.unit}
-						value={prefs.waitingRules[field.key]}
+						value={rules.waitingRules[field.key]}
 						onCommit={(value) => saveWaiting({ [field.key]: value })}
 					/>
 				))}

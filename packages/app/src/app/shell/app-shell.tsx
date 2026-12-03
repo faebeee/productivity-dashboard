@@ -13,6 +13,8 @@ import {
 	Sun,
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
+import { ContextSwitcher } from "#/features/contexts/components/context-switcher";
+import { useIsIntegrationEnabled } from "#/features/contexts/use-contexts";
 import { integrationManifests } from "#/integrations/registry";
 import { useOpenCommandPalette } from "../command-palette";
 import { SyncIndicator } from "./sync-indicator";
@@ -41,6 +43,9 @@ const LINK_CLASS =
 
 export function AppShell({ children }: { children: ReactNode }) {
 	const openPalette = useOpenCommandPalette();
+	const isEnabled = useIsIntegrationEnabled();
+	// Integrations turned off in the active context leave the sidebar.
+	const sources = SOURCES.filter((source) => isEnabled(source.id));
 	return (
 		// Fixed frame: the shell fills the window, only <main> scrolls.
 		<div className="flex h-full flex-col overflow-hidden md:flex-row">
@@ -56,6 +61,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 					</span>
 					<span className="hidden md:inline">Productivity</span>
 				</div>
+
+				<ContextSwitcher />
 
 				<button
 					type="button"
@@ -82,13 +89,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 						/>
 					))}
 
-					{SOURCES.length > 0 && (
+					{sources.length > 0 && (
 						<>
 							<p className="mt-5 mb-1 hidden px-2 text-[11px] font-semibold tracking-wide text-sidebar-foreground/50 uppercase md:block">
 								Sources
 							</p>
 							<span className="mx-1 w-px shrink-0 bg-border md:hidden" />
-							{SOURCES.map(({ id, name, icon: Icon }) => (
+							{sources.map(({ id, name, icon: Icon }) => (
 								<Link
 									key={id}
 									to="/apps/$integrationId"

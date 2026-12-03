@@ -15,6 +15,8 @@ import {
 } from "#/components/item-actions/item-actions";
 import { ItemDetailProvider } from "#/components/item-detail/item-detail-provider";
 import { SourceProvider } from "#/components/source-kit/source-context";
+import { ContextShortcuts } from "#/features/contexts/components/context-switcher";
+import { useViewedContext } from "#/features/contexts/use-contexts";
 import { PinToTodayButton } from "#/features/today/components/pin-to-today";
 import { QuickCaptureProvider } from "#/features/today/components/quick-capture";
 
@@ -39,6 +41,7 @@ const renderItemActions = (item: ActionableItem) => (
 );
 
 function RootLayout() {
+	const { id: viewedContextId } = useViewedContext();
 	return (
 		<>
 			<SourceProvider sources={sourceRegistry}>
@@ -47,10 +50,12 @@ function RootLayout() {
 						<QuickCaptureProvider>
 							<CommandPaletteProvider>
 								<AppShell>
-									<Outlet />
+									{/* Remount pages on a context switch: no state carries over. */}
+									<Outlet key={viewedContextId} />
 								</AppShell>
 							</CommandPaletteProvider>
 							<GlobalShortcuts />
+							<ContextShortcuts />
 						</QuickCaptureProvider>
 					</ItemActionsProvider>
 				</ItemDetailProvider>

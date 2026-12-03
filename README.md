@@ -34,6 +34,30 @@ Built-in OAuth apps: put `DASHBOARD_<CLIENT>_CLIENT_ID` and `DASHBOARD_<CLIENT>_
 
 The install script signs the app with a self-signed certificate ("Productivity Dashboard Local Signing", created in your login keychain on first run by `apps/desktop/scripts/setup-signing.sh`). Without it, every build gets a new ad-hoc identity and the Keychain stops handing it the encryption keys, so client secrets, LLM keys and tokens look lost after an update. The first time a signed build runs, macOS asks once per key: choose **Always Allow**.
 
+## Contexts
+
+Contexts separate setups, such as **Private** and **Business**, while each provider is connected only once. Switch contexts with the selector at the top of the sidebar, with ⌃1…⌃9 (Ctrl+1…9), or in ⌘K. Manage them in **Preferences → Contexts**.
+
+Each context has its own:
+
+- **Dashboard layout**
+- **Integrations it uses:** turn a provider off (e.g. Sentry in Private) and it leaves the sidebar, the widget menu, Urgent, My Work, Waiting, Insights and the Daily review. Dashboard widgets of a provider that is turned off or not connected aren't shown. They stay in the layout and come back once it's connected and turned on (*Edit layout* says how many are hidden).
+- **Provider settings:** GitHub repositories, Jira release statuses, Google/Outlook calendars (Preferences → *integration*).
+- **Urgent & Waiting rules**
+- **Today list**, plus the Daily review notes and project filter.
+
+**All contexts** (at the end of the selector, ⌃0) shows every context combined:
+
+- **Providers:** every provider any context uses.
+- **Provider settings:** merged. For example, Private's repositories plus Business's. If a context follows *all* repositories, so does the combined view.
+- **Today:** the lists of all contexts.
+- **Layout:** it has its own dashboard layout.
+- **Rules and new items:** it uses the rules of the context you came from. New Today items and setting changes go to that context too, as the settings pages point out.
+
+Connections, OAuth apps, AI keys, appearance, workday hours and done/snoozed items are shared by all contexts. Notifications, the menu bar count and the morning briefing follow the active context.
+
+A new context can copy the settings of an existing one. Your setup from before contexts existed becomes the first context, **Personal**. Contexts are stored with the preferences (`contexts` in `packages/platform/src/preferences.ts`; the model is in `packages/core/src/context.ts`). Layouts are keyed by context id, and Today items carry a `context_id`.
+
 ## Plan your day
 
 - **Today** (top of the sidebar) shows:

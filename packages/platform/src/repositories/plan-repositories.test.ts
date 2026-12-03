@@ -53,6 +53,7 @@ describe("dismissal repository", () => {
 });
 
 describe("today repository", () => {
+	const CTX = "default";
 	const startOfToday = new Date(2026, 0, 7);
 	const ref = {
 		source: "jira",
@@ -64,13 +65,21 @@ describe("today repository", () => {
 
 	it("adds notes and pinned items, and pinning twice keeps one entry", async () => {
 		const repo = createDrizzleTodayRepository(db);
-		await repo.add({ kind: "note", title: "  Write release notes " });
-		const first = await repo.add({ kind: "item", title: "Fix checkout", ref });
+		await repo.add(CTX, { kind: "note", title: "  Write release notes " });
+		const first = await repo.add(CTX, {
+			kind: "item",
+			title: "Fix checkout",
+			ref,
+		});
 		await repo.setDone(first.id, true);
-		const again = await repo.add({ kind: "item", title: "Fix checkout", ref });
+		const again = await repo.add(CTX, {
+			kind: "item",
+			title: "Fix checkout",
+			ref,
+		});
 
 		expect(again.id).toBe(first.id);
-		const items = await repo.list(startOfToday);
+		const items = await repo.list([CTX], startOfToday);
 		expect(
 			items.map((i) => [i.kind, i.title, i.done, i.ref?.detailRef]),
 		).toEqual([
@@ -81,35 +90,61 @@ describe("today repository", () => {
 
 	it("lists items finished since a moment, newest first", async () => {
 		const repo = createDrizzleTodayRepository(db);
-		const a = await repo.add({ kind: "note", title: "first" });
-		const b = await repo.add({ kind: "note", title: "second" });
-		await repo.add({ kind: "note", title: "open" });
+		const a = await repo.add(CTX, { kind: "note", title: "first" });
+		const b = await repo.add(CTX, { kind: "note", title: "second" });
+		await repo.add(CTX, { kind: "note", title: "open" });
 		await repo.setDone(a.id, true);
 		await new Promise((r) => setTimeout(r, 5));
 		await repo.setDone(b.id, true);
 		const since = new Date(Date.now() - 60_000);
-		expect((await repo.completedSince(since)).map((i) => i.title)).toEqual([
-			"second",
-			"first",
-		]);
-		expect(await repo.completedSince(new Date(Date.now() + 60_000))).toEqual(
-			[],
-		);
+		expect(
+			(await repo.completedSince([CTX], since)).map((i) => i.title),
+		).toEqual(["second", "first"]);
+		expect(
+			await repo.completedSince([CTX], new Date(Date.now() + 60_000)),
+		).toEqual([]);
 	});
 
 	it("shows open items and today's finished ones, hides older finished ones", async () => {
 		const repo = createDrizzleTodayRepository(db);
-		const done = await repo.add({ kind: "note", title: "done today" });
+		const done = await repo.add(CTX, { kind: "note", title: "done today" });
 		await repo.setDone(done.id, true);
-		await repo.add({ kind: "note", title: "still open" });
+		await repo.add(CTX, { kind: "note", title: "still open" });
 
-		expect((await repo.list(startOfToday)).map((i) => i.title)).toEqual([
+		expect((await repo.list([CTX], startOfToday)).map((i) => i.title)).toEqual([
 			"done today",
 			"still open",
 		]);
 		const tomorrow = new Date(Date.now() + 24 * 60 * 60_000);
-		expect((await repo.list(tomorrow)).map((i) => i.title)).toEqual([
+		expect((await repo.list([CTX], tomorrow)).map((i) => i.title)).toEqual([
 			"still open",
 		]);
+	});
+
+	it("keeps a separate list per context", async () => {
+		const repo = createDrizzleTodayRepository(db);
+		await repo.add(CTX, { kind: "note", title: "private" });
+		await repo.add("work", { kind: "note", title: "work" });
+		await repo.add(CTX, { kind: "item", title: "Fix checkout", ref });
+		const pinned = await repo.add("work", {
+			kind: "item",
+			title: "Fix checkout",
+			ref,
+		});
+
+		expect((await repo.list([CTX], startOfToday)).map((i) => i.title)).toEqual([
+			"private",
+			"Fix checkout",
+		]);
+		expect(
+			(await repo.list(["work"], startOfToday)).map((i) => i.title),
+		).toEqual(["work", "Fix checkout"]);
+		expect(
+			(await repo.list([CTX, "work"], startOfToday)).map((i) => i.title),
+		).toEqual(["private", "work", "Fix checkout", "Fix checkout"]);
+		await repo.setDone(pinned.id, true);
+		const since = new Date(Date.now() - 60_000);
+		expect((await repo.completedSince([CTX], since)).length).toBe(0);
+		expect((await repo.completedSince(["work"], since)).length).toBe(1);
 	});
 });

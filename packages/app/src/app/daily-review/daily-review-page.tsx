@@ -1,4 +1,5 @@
 import { type SummaryRange, summaryRange } from "@dashboard/core/insights";
+import { contextStorageKey } from "@dashboard/platform/preferences";
 import { Badge } from "@dashboard/ui/components/badge";
 import { Button } from "@dashboard/ui/components/button";
 import { cn } from "@dashboard/ui/lib/utils";
@@ -275,7 +276,7 @@ export function DailyReviewPage() {
 
 /** Notes are a per-day draft on this device (a fresh page each morning). */
 function useNotes(): [string, (value: string) => void] {
-	const key = `review.notes.${localDayKey(Date.now())}`;
+	const key = contextStorageKey(`review.notes.${localDayKey(Date.now())}`);
 	const [notes, setNotes] = useState(() => {
 		try {
 			return localStorage.getItem(key) ?? "";
@@ -400,7 +401,9 @@ const NO_FILTER: ReviewFilter = { projects: [], includeUnscoped: false };
 function useReviewFilter(): [ReviewFilter, (filter: ReviewFilter) => void] {
 	const [filter, setFilter] = useState<ReviewFilter>(() => {
 		try {
-			const stored = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "null");
+			const stored = JSON.parse(
+				localStorage.getItem(contextStorageKey(FILTER_KEY)) ?? "null",
+			);
 			if (
 				stored &&
 				Array.isArray(stored.projects) &&
@@ -419,7 +422,7 @@ function useReviewFilter(): [ReviewFilter, (filter: ReviewFilter) => void] {
 	const update = (next: ReviewFilter) => {
 		setFilter(next);
 		try {
-			localStorage.setItem(FILTER_KEY, JSON.stringify(next));
+			localStorage.setItem(contextStorageKey(FILTER_KEY), JSON.stringify(next));
 		} catch {
 			// kept for this session only
 		}

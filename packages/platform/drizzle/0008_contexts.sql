@@ -1,0 +1,1 @@
+ALTER TABLE `today_items` ADD `context_id` text DEFAULT 'default' NOT NULL;

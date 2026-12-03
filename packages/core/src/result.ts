@@ -10,6 +10,7 @@
 export type IntegrationErrorKind =
 	| "not_configured" // OAuth client id/secret not entered yet
 	| "not_connected" // user hasn't connected the account yet
+	| "disabled" // turned off in the active context
 	| "unauthorized" // token revoked/expired and refresh failed
 	| "rate_limited"
 	| "network"

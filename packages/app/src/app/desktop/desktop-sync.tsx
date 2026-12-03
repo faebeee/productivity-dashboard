@@ -1,6 +1,10 @@
 import type { AttentionItem } from "@dashboard/core/attention";
 import { getHost } from "@dashboard/platform/host";
-import { minutesOfDay, preferences } from "@dashboard/platform/preferences";
+import {
+	contextStorageKey,
+	minutesOfDay,
+	preferences,
+} from "@dashboard/platform/preferences";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { useSources } from "#/components/source-kit/source-context";
@@ -105,7 +109,7 @@ export function DesktopSync() {
 
 function loadSeen(): Set<string> | null {
 	try {
-		const raw = localStorage.getItem(SEEN_KEY);
+		const raw = localStorage.getItem(contextStorageKey(SEEN_KEY));
 		return raw ? new Set(JSON.parse(raw) as string[]) : null;
 	} catch {
 		return null;
@@ -114,7 +118,10 @@ function loadSeen(): Set<string> | null {
 
 function saveSeen(seen: Set<string>) {
 	try {
-		localStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
+		localStorage.setItem(
+			contextStorageKey(SEEN_KEY),
+			JSON.stringify([...seen]),
+		);
 	} catch {
 		// best effort
 	}

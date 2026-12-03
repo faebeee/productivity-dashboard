@@ -1,3 +1,4 @@
+import { ALL_CONTEXTS_ID } from "@dashboard/core/context";
 import { expireCachedData } from "@dashboard/platform/services";
 import { appearance } from "@dashboard/ui/appearance/appearance";
 import { THEMES } from "@dashboard/ui/appearance/themes";
@@ -10,6 +11,7 @@ import {
 	ChartColumn,
 	History,
 	Hourglass,
+	Layers,
 	LayoutDashboard,
 	ListTodo,
 	Moon,
@@ -41,6 +43,10 @@ import { ItemIcon } from "#/components/source-kit/item-icon";
 import { useSources } from "#/components/source-kit/source-context";
 import { KIND_FOR_REASON } from "#/features/attention/kinds";
 import { useAttention } from "#/features/attention/queries";
+import {
+	useContexts,
+	useSwitchContext,
+} from "#/features/contexts/use-contexts";
 import { feedQueries } from "#/features/feed/queries";
 import { releaseQueries } from "#/features/releases/queries";
 import { useAddToToday } from "#/features/today/queries";
@@ -147,6 +153,8 @@ function PaletteContent({ close }: { close: () => void }) {
 	const loading = urgent.isPending || feed.isPending || releases.isPending;
 	const [search, setSearch] = useState("");
 	const addToToday = useAddToToday();
+	const { contexts, viewed: viewedContext } = useContexts();
+	const switchContext = useSwitchContext();
 
 	const run = (action: () => void) => {
 		close();
@@ -233,6 +241,28 @@ function PaletteContent({ close }: { close: () => void }) {
 						Refresh all data
 					</PaletteItem>
 				</Command.Group>
+
+				{contexts.length > 1 && (
+					<Command.Group heading="Context">
+						{[...contexts, { id: ALL_CONTEXTS_ID, name: "All contexts" }]
+							.filter((c) => c.id !== viewedContext.id)
+							.map((context) => (
+								<PaletteItem
+									key={context.id}
+									value={`context switch ${context.name}`}
+									onSelect={() => run(() => switchContext(context.id))}
+								>
+									<span className="grid size-7 place-items-center rounded-md bg-muted">
+										<Layers className="size-4" />
+									</span>
+									<Label
+										title={`Switch to ${context.name}`}
+										detail={`Currently ${viewedContext.name}`}
+									/>
+								</PaletteItem>
+							))}
+					</Command.Group>
+				)}
 
 				<Command.Group heading="Appearance">
 					{THEMES.map((theme) => (

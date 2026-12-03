@@ -1,4 +1,5 @@
 import { ThemePicker } from "@dashboard/ui/appearance/theme-picker";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import {
 	createRoute,
 	Link,
@@ -6,14 +7,20 @@ import {
 	Outlet,
 	redirect,
 } from "@tanstack/react-router";
-import { Bell, Settings2, Sparkles } from "lucide-react";
+import { Bell, Layers, Settings2, Sparkles } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { PageHeader } from "#/app/shell/app-shell";
 import { LlmSettings } from "#/features/ai-summary/components/llm-settings";
+import { connectionQueries } from "#/features/connections/queries";
+import { ContextsSettings } from "#/features/contexts/components/contexts-settings";
+import { useContexts } from "#/features/contexts/use-contexts";
 import { GeneralSettings } from "#/features/preferences/components/general-settings";
 import { IntegrationSettings } from "#/features/preferences/components/integration-settings";
 import { RulesSection } from "#/features/preferences/components/rules-section";
-import { getIntegrationManifest } from "#/integrations/registry";
+import {
+	getIntegrationManifest,
+	integrationManifests,
+} from "#/integrations/registry";
 import {
 	getIntegrationBackend,
 	integrationBackends,
@@ -63,11 +70,41 @@ const rulesRoute = createRoute({
 		<Page
 			title="Urgent & Waiting"
 			description="What counts as urgent or waiting. Changes apply right away."
+			perContext
 		>
 			<RulesSection />
 		</Page>
 	),
 });
+
+const contextsRoute = createRoute({
+	getParentRoute: () => preferencesRoute,
+	path: "contexts",
+	loader: ({ context }) =>
+		context.queryClient.ensureQueryData(connectionQueries.statuses()),
+	component: ContextsRoute,
+});
+
+function ContextsRoute() {
+	const { data: statuses } = useSuspenseQuery(connectionQueries.statuses());
+	const connected = new Set(
+		statuses.filter((s) => s.connected).map((s) => s.integrationId),
+	);
+	const integrations = integrationManifests.map((m) => ({
+		id: m.id,
+		name: m.name,
+		icon: m.icon,
+		connected: connected.has(m.id),
+	}));
+	return (
+		<Page
+			title="Contexts"
+			description="Separate setups on top of the same connections, e.g. Private and Business. Each context has its own dashboard, Today list, rules, integration settings and the integrations it uses. Switch in the sidebar or with ⌃1…⌃9."
+		>
+			<ContextsSettings integrations={integrations} />
+		</Page>
+	);
+}
 
 const aiRoute = createRoute({
 	getParentRoute: () => preferencesRoute,
@@ -104,6 +141,7 @@ function IntegrationSettingsRoute() {
 			key={integrationId}
 			title={name}
 			description={`Choose what ${name} brings into the app. Changes apply right away.`}
+			perContext
 		>
 			<IntegrationSettings backend={backend} />
 		</Page>
@@ -114,6 +152,7 @@ export const preferencesRouteTree = preferencesRoute.addChildren([
 	preferencesIndexRoute,
 	generalRoute,
 	rulesRoute,
+	contextsRoute,
 	aiRoute,
 	integrationSettingsRoute,
 ]);
@@ -122,6 +161,7 @@ const nameOf = (id: string) => getIntegrationManifest(id)?.name ?? id;
 
 const PAGES = [
 	{ to: "/settings/preferences/general", label: "General", icon: Settings2 },
+	{ to: "/settings/preferences/contexts", label: "Contexts", icon: Layers },
 	{ to: "/settings/preferences/rules", label: "Urgent & Waiting", icon: Bell },
 	{ to: "/settings/preferences/ai", label: "AI", icon: Sparkles },
 ] as const;
@@ -204,10 +244,13 @@ function SubNavLink({
 function Page({
 	title,
 	description,
+	perContext = false,
 	children,
 }: {
 	title: string;
 	description: string;
+	/** The settings belong to the active context: say which one. */
+	perContext?: boolean;
 	children: ReactNode;
 }) {
 	return (
@@ -215,6 +258,7 @@ function Page({
 			<header>
 				<h2 className="text-lg font-semibold">{title}</h2>
 				<p className="text-sm text-muted-foreground">{description}</p>
+				{perContext && <EditingContextHint />}
 			</header>
 			{children}
 		</div>
@@ -238,5 +282,21 @@ function Section({
 			</div>
 			{children}
 		</section>
+	);
+}
+
+function EditingContextHint() {
+	const { active, showingAll } = useContexts();
+	const { name } = active;
+	return (
+		<p className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
+			<Layers className="size-3.5" />
+			Editing context{" "}
+			<span className="font-medium text-foreground">{name}</span>
+			{showingAll && "(all contexts are showing)"}·{" "}
+			<Link to="/settings/preferences/contexts" className="underline">
+				Manage
+			</Link>
+		</p>
 	);
 }

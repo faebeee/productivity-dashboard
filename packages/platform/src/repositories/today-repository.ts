@@ -1,5 +1,5 @@
 import type { NewTodayItem, TodayItem } from "@dashboard/core/today";
-import { and, asc, desc, eq, gte, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, or } from "drizzle-orm";
 import type { AppDatabase } from "../db/client";
 import { todayItems } from "../db/schema";
 
@@ -8,10 +8,14 @@ export interface TodayRepository {
 	 * Everything still open (unfinished items carry over to the next day)
 	 * plus what you finished since `since` (start of today).
 	 */
-	list(since: Date): Promise<TodayItem[]>;
+	list(contextIds: readonly string[], since: Date): Promise<TodayItem[]>;
 	/** Items you ticked off since `since`, newest first (daily review). */
-	completedSince(since: Date): Promise<TodayItem[]>;
-	add(item: NewTodayItem): Promise<TodayItem>;
+	completedSince(
+		contextIds: readonly string[],
+		since: Date,
+	): Promise<TodayItem[]>;
+	/** Each context has its own list. */
+	add(contextId: string, item: NewTodayItem): Promise<TodayItem>;
 	setDone(id: string, done: boolean): Promise<void>;
 	delete(id: string): Promise<void>;
 }
@@ -38,24 +42,33 @@ export function createDrizzleTodayRepository(db: AppDatabase): TodayRepository {
 	});
 
 	return {
-		async completedSince(since) {
+		async completedSince(contextIds, since) {
 			const rows = await db
 				.select()
 				.from(todayItems)
-				.where(and(eq(todayItems.done, true), gte(todayItems.doneAt, since)))
+				.where(
+					and(
+						inArray(todayItems.contextId, [...contextIds]),
+						eq(todayItems.done, true),
+						gte(todayItems.doneAt, since),
+					),
+				)
 				.orderBy(desc(todayItems.doneAt))
 				.all();
 			return rows.map(toItem);
 		},
 
-		async list(since) {
+		async list(contextIds, since) {
 			const rows = await db
 				.select()
 				.from(todayItems)
 				.where(
-					or(
-						eq(todayItems.done, false),
-						and(eq(todayItems.done, true), gte(todayItems.doneAt, since)),
+					and(
+						inArray(todayItems.contextId, [...contextIds]),
+						or(
+							eq(todayItems.done, false),
+							and(eq(todayItems.done, true), gte(todayItems.doneAt, since)),
+						),
 					),
 				)
 				.orderBy(asc(todayItems.createdAt))
@@ -63,13 +76,18 @@ export function createDrizzleTodayRepository(db: AppDatabase): TodayRepository {
 			return rows.map(toItem);
 		},
 
-		async add({ kind, title, ref }) {
+		async add(contextId, { kind, title, ref }) {
 			// Pinning the same item twice keeps one entry (and reopens it).
 			if (ref) {
 				const existing = await db
 					.select()
 					.from(todayItems)
-					.where(eq(todayItems.itemId, ref.itemId))
+					.where(
+						and(
+							eq(todayItems.contextId, contextId),
+							eq(todayItems.itemId, ref.itemId),
+						),
+					)
 					.get();
 				if (existing) {
 					await db
@@ -109,6 +127,7 @@ export function createDrizzleTodayRepository(db: AppDatabase): TodayRepository {
 					url: ref?.url ?? null,
 					detailRef: ref?.detailRef ?? null,
 					project: ref?.project ?? null,
+					contextId,
 					done: false,
 					doneAt: null,
 					createdAt: item.createdAt,

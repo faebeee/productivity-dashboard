@@ -5,8 +5,8 @@ import {
 	stringListSetting,
 } from "@dashboard/core/integration";
 import {
+	activeContext,
 	integrationSettingsFor,
-	preferences,
 	setIntegrationSetting,
 } from "@dashboard/platform/preferences";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -56,7 +56,7 @@ describe("rules and settings in preferences", () => {
 	});
 
 	it("keeps defaults for rules until changed", () => {
-		expect(preferences.get().attentionRules).toEqual(DEFAULT_ATTENTION_RULES);
+		expect(activeContext().attentionRules).toEqual(DEFAULT_ATTENTION_RULES);
 	});
 });
 

@@ -5,17 +5,15 @@ import type {
 } from "@dashboard/core/insights";
 import type { IntegrationBackend } from "@dashboard/core/integration";
 import { unwrap } from "@dashboard/core/result";
-import { withIntegration } from "@dashboard/platform/integration-runner";
-import { getServices } from "@dashboard/platform/services";
+import {
+	activeIntegrationIds,
+	withIntegration,
+} from "@dashboard/platform/integration-runner";
 import { integrationBackends } from "#/integrations/runtime-registry";
 import { type Collected, collectFromSources } from "#/lib/collect-sources";
 
 async function connectedBackends(): Promise<IntegrationBackend[]> {
-	const connected = new Set(
-		(await (await getServices()).connections.list()).map(
-			(c) => c.integrationId,
-		),
-	);
+	const connected = await activeIntegrationIds();
 	return integrationBackends.filter((b) => connected.has(b.id));
 }
 

@@ -6,9 +6,11 @@ import type { IntegrationBackend } from "@dashboard/core/integration";
 import { unwrap } from "@dashboard/core/result";
 import type { WaitingItem } from "@dashboard/core/waiting";
 import { sortByUpdatedDesc, type WorkItem } from "@dashboard/core/work-item";
-import { withIntegration } from "@dashboard/platform/integration-runner";
-import { preferences } from "@dashboard/platform/preferences";
-import { getServices } from "@dashboard/platform/services";
+import {
+	activeIntegrationIds,
+	withIntegration,
+} from "@dashboard/platform/integration-runner";
+import { viewedContext } from "@dashboard/platform/preferences";
 import { integrationBackends } from "#/integrations/runtime-registry";
 import { type Collected, collectFromSources } from "#/lib/collect-sources";
 import { relatedQuery } from "./related-query";
@@ -19,11 +21,7 @@ const PREP_WINDOW_MS = DAY_MS;
 const PREP_MEETING_LIMIT = 3;
 
 async function connectedBackends(): Promise<IntegrationBackend[]> {
-	const connected = new Set(
-		(await (await getServices()).connections.list()).map(
-			(c) => c.integrationId,
-		),
-	);
+	const connected = await activeIntegrationIds();
 	return integrationBackends.filter((b) => connected.has(b.id));
 }
 
@@ -82,7 +80,7 @@ export async function fetchMeetingPrep(): Promise<Collected<MeetingPrep>> {
 		.slice(0, PREP_MEETING_LIMIT);
 
 	const since = new Date(
-		now.getTime() - preferences.get().waitingRules.relatedWindowDays * DAY_MS,
+		now.getTime() - viewedContext().waitingRules.relatedWindowDays * DAY_MS,
 	);
 	const relatedSources = backends.flatMap((backend) => {
 		const getRelated = backend.getRelatedItems;
