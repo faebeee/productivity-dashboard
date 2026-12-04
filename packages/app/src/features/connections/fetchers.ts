@@ -1,6 +1,8 @@
+import type { TokenAuth } from "@dashboard/core/integration";
 import type { OAuthClientCredentials } from "@dashboard/core/oauth";
 import {
 	ConnectError,
+	connectWithToken,
 	connectIntegration as runOAuthFlow,
 } from "@dashboard/platform/oauth/oauth-flow";
 import { getServices } from "@dashboard/platform/services";
@@ -12,7 +14,10 @@ import {
 
 export interface IntegrationStatus {
 	integrationId: string;
-	/** The integration's OAuth client credentials are stored. */
+	/**
+	 * Ready to connect: the OAuth client credentials are stored. Always true
+	 * for integrations that sign in with a pasted token.
+	 */
 	configured: boolean;
 	connected: boolean;
 	accountLabel: string | null;
@@ -21,7 +26,10 @@ export interface IntegrationStatus {
 	callbackUrl: string;
 	/** Labels of user-editable settings (shown under Preferences). */
 	settingLabels: string[];
-	oauthClient: {
+	/** Sign-in with a pasted token instead of OAuth (no `oauthClient`). */
+	tokenAuth?: TokenAuth;
+	/** Absent for integrations that sign in with a pasted token. */
+	oauthClient?: {
 		id: string;
 		label: string;
 		/** No secret: only the client id is entered. */
@@ -45,7 +53,23 @@ export async function fetchIntegrationStatuses(): Promise<IntegrationStatus[]> {
 	]);
 	return integrationBackends.map((backend) => {
 		const connection = connections.find((c) => c.integrationId === backend.id);
-		const client = clients.find((c) => c.id === backend.oauthClient.id);
+		const base = {
+			integrationId: backend.id,
+			connected: Boolean(connection),
+			accountLabel: connection?.accountLabel ?? null,
+			connectedAt: connection?.createdAt.toISOString() ?? null,
+			settingLabels: (backend.settings ?? []).map((s) => s.label),
+		};
+		const oauthClient = backend.oauthClient;
+		if (!oauthClient) {
+			return {
+				...base,
+				configured: true,
+				callbackUrl: "",
+				tokenAuth: backend.tokenAuth,
+			};
+		}
+		const client = clients.find((c) => c.id === oauthClient.id);
 		return {
 			integrationId: backend.id,
 			configured: Boolean(client),
@@ -55,7 +79,7 @@ export async function fetchIntegrationStatuses(): Promise<IntegrationStatus[]> {
 			callbackUrl: services.oauthCallbackUrl(backend),
 			settingLabels: (backend.settings ?? []).map((s) => s.label),
 			oauthClient: {
-				...backend.oauthClient,
+				...oauthClient,
 				clientId: client?.clientId ?? null,
 				builtIn: client?.builtIn ?? false,
 				hasBuiltIn: client?.hasBuiltIn ?? false,
@@ -63,7 +87,7 @@ export async function fetchIntegrationStatuses(): Promise<IntegrationStatus[]> {
 					.filter(
 						(other) =>
 							other.id !== backend.id &&
-							other.oauthClient.id === backend.oauthClient.id,
+							other.oauthClient?.id === oauthClient.id,
 					)
 					.map((other) => other.id),
 			},
@@ -96,6 +120,30 @@ export async function connectIntegration(integrationId: string): Promise<void> {
 	syncStatus.reset(integrationId);
 }
 
+/**
+ * Connects an integration that signs in with a pasted token (`tokenAuth`).
+ * The token goes to the vault once and is never read back. Rejects with a
+ * `ConnectError`.
+ */
+export async function connectIntegrationWithToken(
+	integrationId: string,
+	token: string,
+): Promise<void> {
+	const integration = getIntegrationBackend(integrationId);
+	if (!integration) {
+		throw new ConnectError("unknown", `Unknown integration "${integrationId}"`);
+	}
+	const services = await getServices();
+	await connectWithToken({
+		integration,
+		token,
+		connections: services.connections,
+		vault: services.tokenVault,
+	});
+	await services.httpCache.clear(integrationId);
+	syncStatus.reset(integrationId);
+}
+
 /** Stops waiting for the browser; the pending connect rejects with "cancelled". */
 export async function cancelConnect(): Promise<void> {
 	await (await getServices()).cancelAuthorization();
@@ -116,7 +164,7 @@ export async function saveOAuthClient(
 	credentials: OAuthClientCredentials,
 ): Promise<void> {
 	const publicClient = integrationBackends.some(
-		(b) => b.oauthClient.id === oauthClientId && b.oauthClient.publicClient,
+		(b) => b.oauthClient?.id === oauthClientId && b.oauthClient.publicClient,
 	);
 	if (!credentials.clientId.trim()) throw new Error("Client ID is required.");
 	if (!publicClient && !credentials.clientSecret.trim()) {

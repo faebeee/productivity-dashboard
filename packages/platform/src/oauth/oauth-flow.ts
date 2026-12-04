@@ -4,7 +4,11 @@ import type {
 } from "@dashboard/core/integration";
 import type { OAuthProvider } from "@dashboard/core/oauth";
 import { randomToken } from "../encoding";
-import { BrowserAuthError, type TokenVault } from "../host";
+import {
+	BrowserAuthError,
+	type ExchangedConnection,
+	type TokenVault,
+} from "../host";
 import type { ConnectionRepository } from "../repositories/connection-repository";
 
 /**
@@ -46,6 +50,23 @@ export async function connectIntegration(input: {
 	vault: TokenVault;
 }): Promise<AccountInfo> {
 	const { integration, provider, vault } = input;
+	if (!integration.oauthClient) {
+		throw new ConnectError(
+			"not_configured",
+			"This integration signs in with a pasted token, not OAuth.",
+		);
+	}
+	// Without this, the provider rejects the code exchange with an obscure
+	// error (Vercel: "Unsupported client authentication method").
+	if (
+		!integration.oauthClient.publicClient &&
+		!provider.tokenRequest.credentials.clientSecret.trim()
+	) {
+		throw new ConnectError(
+			"not_configured",
+			`The ${integration.oauthClient.label} has no client secret. Add it on the Integrations page, or in .env for the built-in app.`,
+		);
+	}
 	const state = randomToken();
 	const codeVerifier = randomToken();
 	const url = await provider.createAuthorizationUrl({ state, codeVerifier });
@@ -95,24 +116,66 @@ export async function connectIntegration(input: {
 		throw new ConnectError("exchange_failed", (cause as Error).message);
 	}
 
-	// The new tokens replace the current ones only once the account is read,
-	// so a failed reconnect keeps the old connection working.
+	return adoptConnection({ ...input, pending: exchanged });
+}
+
+/**
+ * Reads the account through the pending tokens, then makes them the
+ * integration's tokens. They replace the current ones only once the
+ * account is read, so a failed reconnect keeps the old connection working.
+ */
+async function adoptConnection(input: {
+	integration: IntegrationBackend;
+	pending: ExchangedConnection;
+	connections: ConnectionRepository;
+	vault: TokenVault;
+}): Promise<AccountInfo> {
+	const { integration, pending, vault } = input;
 	try {
 		const account = await integration.describeAccount({
-			connection: exchanged.connection,
+			connection: pending.connection,
 			meta: {},
 		});
 		await vault.commit(integration.id);
 		await input.connections.save({
 			integrationId: integration.id,
-			scopes: exchanged.scopes,
+			scopes: pending.scopes,
 			accountLabel: account.label,
 			meta: account.meta ?? {},
 		});
 		return account;
 	} catch (cause) {
 		await vault.discard(integration.id).catch(() => {});
-		console.error(`[oauth] ${integration.id} account lookup failed`, cause);
+		console.error(`[connect] ${integration.id} account lookup failed`, cause);
 		throw new ConnectError("exchange_failed", (cause as Error).message);
 	}
+}
+
+/**
+ * Connects an integration with a token the user pasted (`tokenAuth`). The
+ * vault keeps it; this code only hands it over once and never reads it back.
+ */
+export async function connectWithToken(input: {
+	integration: IntegrationBackend;
+	token: string;
+	connections: ConnectionRepository;
+	vault: TokenVault;
+}): Promise<AccountInfo> {
+	const { integration, vault } = input;
+	if (!integration.tokenAuth) {
+		throw new ConnectError("unknown", "This integration signs in with OAuth.");
+	}
+	if (!input.token.trim()) {
+		throw new ConnectError("not_configured", "Paste a token first.");
+	}
+	let pending: ExchangedConnection;
+	try {
+		pending = await vault.stageToken({
+			integrationId: integration.id,
+			token: input.token,
+		});
+	} catch (cause) {
+		throw new ConnectError("exchange_failed", (cause as Error).message);
+	}
+	return adoptConnection({ ...input, pending });
 }

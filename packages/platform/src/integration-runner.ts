@@ -35,7 +35,10 @@ export async function withIntegration<T>(
 			});
 		}
 		const services = await getServices();
-		if (!(await services.oauthClients.get(integration.oauthClient.id))) {
+		if (
+			integration.oauthClient &&
+			!(await services.oauthClients.get(integration.oauthClient.id))
+		) {
 			return err({
 				kind: "not_configured",
 				integrationId: integration.id,

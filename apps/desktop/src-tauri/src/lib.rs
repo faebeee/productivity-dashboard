@@ -40,6 +40,7 @@ pub fn run() {
             vault::vault_discard,
             vault::vault_remove,
             vault::vault_import,
+            vault::vault_stage_token,
             vault::vault_request,
             desktop::show_window,
             desktop::quit_app,

@@ -57,11 +57,15 @@ enum HostRule {
 
 struct Api {
     host: HostRule,
+    /// Ending in `/`: any path below it. Otherwise this exact path only
+    /// (Vercel: `/v9/projects` must not open `/v9/projects/{id}/env`).
     path_prefix: &'static str,
 }
 
 struct Provider {
-    token_endpoint: &'static str,
+    /// None: the integration signs in with a token the user pastes (no
+    /// OAuth, never refreshed); see `vault_stage_token`.
+    token_endpoint: Option<&'static str>,
     apis: &'static [Api],
 }
 
@@ -76,43 +80,64 @@ const GRAPH: &[Api] = &[Api {
 /// `packages/app/src/integrations/`.
 fn provider(integration: &str) -> Option<&'static Provider> {
     static GITHUB: Provider = Provider {
-        token_endpoint: "https://github.com/login/oauth/access_token",
+        token_endpoint: Some("https://github.com/login/oauth/access_token"),
         apis: &[Api {
             host: HostRule::Exact("api.github.com"),
             path_prefix: "/",
         }],
     };
     static JIRA: Provider = Provider {
-        token_endpoint: "https://auth.atlassian.com/oauth/token",
+        token_endpoint: Some("https://auth.atlassian.com/oauth/token"),
         apis: &[Api {
             host: HostRule::Exact("api.atlassian.com"),
             path_prefix: "/",
         }],
     };
     static GMAIL: Provider = Provider {
-        token_endpoint: GOOGLE_TOKEN,
+        token_endpoint: Some(GOOGLE_TOKEN),
         apis: &[Api {
             host: HostRule::Exact("gmail.googleapis.com"),
             path_prefix: "/gmail/",
         }],
     };
     static GOOGLE_CALENDAR: Provider = Provider {
-        token_endpoint: GOOGLE_TOKEN,
+        token_endpoint: Some(GOOGLE_TOKEN),
         apis: &[Api {
             host: HostRule::Exact("www.googleapis.com"),
             path_prefix: "/calendar/",
         }],
     };
     static OUTLOOK: Provider = Provider {
-        token_endpoint: MICROSOFT_TOKEN,
+        token_endpoint: Some(MICROSOFT_TOKEN),
         apis: GRAPH,
     };
     static SENTRY: Provider = Provider {
-        token_endpoint: "https://sentry.io/oauth/token/",
+        token_endpoint: Some("https://sentry.io/oauth/token/"),
         apis: &[Api {
             host: HostRule::WithSubdomains("sentry.io"),
             path_prefix: "/api/",
         }],
+    };
+    static VERCEL: Provider = Provider {
+        token_endpoint: None,
+        apis: &[
+            Api {
+                host: HostRule::Exact("api.vercel.com"),
+                path_prefix: "/v2/user",
+            },
+            Api {
+                host: HostRule::Exact("api.vercel.com"),
+                path_prefix: "/v2/teams",
+            },
+            Api {
+                host: HostRule::Exact("api.vercel.com"),
+                path_prefix: "/v6/deployments",
+            },
+            Api {
+                host: HostRule::Exact("api.vercel.com"),
+                path_prefix: "/v9/projects",
+            },
+        ],
     };
     match integration {
         "github" => Some(&GITHUB),
@@ -121,6 +146,7 @@ fn provider(integration: &str) -> Option<&'static Provider> {
         "google-calendar" => Some(&GOOGLE_CALENDAR),
         "outlook" | "outlook-calendar" => Some(&OUTLOOK),
         "sentry" => Some(&SENTRY),
+        "vercel" => Some(&VERCEL),
         _ => None,
     }
 }
@@ -147,7 +173,12 @@ impl Provider {
                             .is_some_and(|sub| sub.ends_with('.') && sub.len() > 1)
                 }
             };
-            host_ok && url.path().starts_with(api.path_prefix)
+            let path_ok = if api.path_prefix.ends_with('/') {
+                url.path().starts_with(api.path_prefix)
+            } else {
+                url.path() == api.path_prefix
+            };
+            host_ok && path_ok
         })
     }
 }
@@ -474,7 +505,9 @@ impl VaultState {
         }
         let response = self
             .http
-            .post(provider.token_endpoint)
+            .post(provider.token_endpoint.ok_or_else(|| {
+                TokenError::Rejected("This integration signs in with a pasted token.".into())
+            })?)
             .header(ACCEPT, "application/json")
             .form(&form)
             .send()
@@ -644,6 +677,59 @@ pub async fn vault_exchange_code(
     Ok(info)
 }
 
+/// Limits on a pasted token: what an API token looks like, nothing more.
+const MAX_PASTED_TOKEN_LEN: usize = 4096;
+
+/// Pure: the pasted token, trimmed, if it could be one (no spaces or
+/// control characters, which would break or forge the header).
+fn pasted_token(token: &str) -> Result<String, VaultError> {
+    let token = token.trim();
+    if token.is_empty() {
+        return Err(VaultError::Invalid("Paste a token first.".into()));
+    }
+    if token.len() > MAX_PASTED_TOKEN_LEN
+        || token.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(VaultError::Invalid("That doesn't look like an API token.".into()));
+    }
+    Ok(token.to_string())
+}
+
+/// Keeps a token the user pasted (integrations without OAuth) as the
+/// pending connection, like a code exchange would. It never leaves the vault.
+#[tauri::command]
+pub async fn vault_stage_token(
+    vault: State<'_, VaultState>,
+    integration: String,
+    token: String,
+) -> Result<TokenInfo, VaultError> {
+    let (integration, _, provider) = parse_connection(&integration)?;
+    if provider.token_endpoint.is_some() {
+        return Err(VaultError::Invalid(format!("{integration} signs in with OAuth.")));
+    }
+    let tokens = TokenSet {
+        access_token: pasted_token(&token)?,
+        refresh_token: None,
+        expires_at: None,
+        scopes: Vec::new(),
+    };
+    let info = TokenInfo {
+        connection: format!("{integration}{PENDING_SUFFIX}"),
+        scopes: Vec::new(),
+        expires_at: None,
+    };
+    let client = ClientCredentials {
+        client_id: String::new(),
+        client_secret: String::new(),
+    };
+    vault
+        .pending
+        .lock()
+        .await
+        .insert(integration.to_string(), StoredConnection { tokens, client });
+    Ok(info)
+}
+
 /// Makes the pending connection the integration's connection.
 #[tauri::command]
 pub async fn vault_commit(
@@ -778,6 +864,19 @@ mod tests {
     }
 
     #[test]
+    fn accepts_only_plausible_pasted_tokens() {
+        assert_eq!(pasted_token("  vcp_abc123 \n").ok(), Some("vcp_abc123".into()));
+        assert!(pasted_token("").is_err());
+        assert!(pasted_token("   ").is_err());
+        assert!(pasted_token("abc def").is_err());
+        assert!(pasted_token("abc\r\nX-Injected: 1").is_err());
+        assert!(pasted_token(&"a".repeat(MAX_PASTED_TOKEN_LEN + 1)).is_err());
+        // Only integrations without OAuth take pasted tokens.
+        assert!(provider("vercel").unwrap().token_endpoint.is_none());
+        assert!(provider("github").unwrap().token_endpoint.is_some());
+    }
+
+    #[test]
     fn allows_only_the_integrations_own_apis() {
         assert!(allowed("github", "https://api.github.com/user"));
         assert!(allowed("gmail", "https://gmail.googleapis.com/gmail/v1/users/me/profile"));
@@ -785,12 +884,21 @@ mod tests {
         assert!(allowed("outlook-calendar", "https://graph.microsoft.com/v1.0/me"));
         assert!(allowed("sentry", "https://sentry.io/api/0/organizations/"));
         assert!(allowed("sentry", "https://de.sentry.io/api/0/organizations/acme/issues/"));
+        assert!(allowed("vercel", "https://api.vercel.com/v2/user"));
+        assert!(allowed("vercel", "https://api.vercel.com/v6/deployments?projectId=p&teamId=t"));
+        assert!(allowed("vercel", "https://api.vercel.com/v9/projects?limit=100"));
 
         // Another integration's API.
         assert!(!allowed("github", "https://api.atlassian.com/me"));
         // Other paths on a shared host.
         assert!(!allowed("google-calendar", "https://www.googleapis.com/drive/v3/files"));
         assert!(!allowed("sentry", "https://sentry.io/settings/"));
+        // Vercel: exact paths only, never the token endpoint or a project's env.
+        assert!(!allowed("vercel", "https://api.vercel.com/login/oauth/token"));
+        assert!(!allowed("vercel", "https://api.vercel.com/v9/projects/p/env"));
+        assert!(!allowed("vercel", "https://api.vercel.com/v10/projects/p/env"));
+        assert!(!allowed("vercel", "https://api.vercel.com/v2/teams/t/members"));
+        assert!(!allowed("vercel", "https://vercel.com/v2/user"));
         // Look-alike hosts.
         assert!(!allowed("github", "https://api.github.com.evil.example/user"));
         assert!(!allowed("sentry", "https://evilsentry.io/api/0/"));

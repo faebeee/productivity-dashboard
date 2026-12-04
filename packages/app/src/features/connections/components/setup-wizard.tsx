@@ -2,6 +2,7 @@ import {
 	type IntegrationManifest,
 	resolveSetupGuide,
 	type SetupStep,
+	type TokenAuth,
 } from "@dashboard/core/integration";
 import {
 	Alert,
@@ -30,6 +31,7 @@ import { describeConnectError, isCancelled } from "../connect-errors";
 import type { IntegrationStatus } from "../fetchers";
 import { useConnectIntegration } from "../queries";
 import { OAuthClientForm } from "./oauth-client-form";
+import { TokenForm } from "./token-form";
 
 interface SetupWizardProps {
 	integration: IntegrationManifest;
@@ -59,9 +61,11 @@ export function SetupWizard({
 		[integration.setupGuide, status.callbackUrl],
 	);
 	const guideSteps = guide.steps.length;
-	const total = guideSteps + 2; // + credentials + connect
+	const oauthClient = status.oauthClient;
+	// OAuth: + credentials + connect. A pasted token: + connect (with the token).
+	const total = guideSteps + (oauthClient ? 2 : 1);
 	const [step, setStep] = useState(() =>
-		status.configured ? guideSteps + 1 : 0,
+		oauthClient && status.configured ? guideSteps + 1 : 0,
 	);
 
 	const next = () => setStep((s) => Math.min(total - 1, s + 1));
@@ -69,7 +73,7 @@ export function SetupWizard({
 	const current: SetupStep | undefined = guide.steps[step];
 	const stepTitle =
 		current?.title ??
-		(step === guideSteps ? "Enter the credentials" : "Connect");
+		(oauthClient && step === guideSteps ? "Enter the credentials" : "Connect");
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -96,32 +100,35 @@ export function SetupWizard({
 				<div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
 					{current ? (
 						<GuideStep step={current} />
-					) : step === guideSteps ? (
+					) : oauthClient && step === guideSteps ? (
 						<div className="space-y-2 text-sm">
 							<p className="text-muted-foreground">
-								{status.oauthClient.publicClient
+								{oauthClient.publicClient
 									? "Paste the Client ID from the previous step. It's encrypted and stays on this computer."
 									: "Paste the Client ID and secret from the previous step. They're encrypted and stay on this computer."}
 							</p>
 							{status.configured && (
 								<p className="text-muted-foreground">
-									Already saved: <code>{status.oauthClient.clientId}</code>.
-									Enter new values to replace them, or continue.
+									Already saved: <code>{oauthClient.clientId}</code>. Enter new
+									values to replace them, or continue.
 								</p>
 							)}
 							<OAuthClientForm
-								oauthClientId={status.oauthClient.id}
-								label={status.oauthClient.label}
-								publicClient={status.oauthClient.publicClient}
-								integrationIds={[
-									integration.id,
-									...status.oauthClient.sharedWith,
-								]}
-								sharedWithNames={status.oauthClient.sharedWith.map(nameOf)}
-								currentClientId={status.oauthClient.clientId}
+								oauthClientId={oauthClient.id}
+								label={oauthClient.label}
+								publicClient={oauthClient.publicClient}
+								integrationIds={[integration.id, ...oauthClient.sharedWith]}
+								sharedWithNames={oauthClient.sharedWith.map(nameOf)}
+								currentClientId={oauthClient.clientId}
 								onSaved={next}
 							/>
 						</div>
+					) : status.tokenAuth ? (
+						<TokenConnectStep
+							integration={integration}
+							tokenAuth={status.tokenAuth}
+							onDone={() => onOpenChange(false)}
+						/>
 					) : (
 						<ConnectStep
 							integration={integration}
@@ -145,7 +152,7 @@ export function SetupWizard({
 							Next <ArrowRight />
 						</Button>
 					)}
-					{step === guideSteps && status.configured && (
+					{oauthClient && step === guideSteps && status.configured && (
 						<Button
 							size="sm"
 							variant="outline"
@@ -224,6 +231,47 @@ function CopyField({ label, value }: { label: string; value: string }) {
 					{copied ? <Check /> : <Copy />}
 				</Button>
 			</dd>
+		</div>
+	);
+}
+
+/** Last step for integrations that sign in with a pasted token. */
+function TokenConnectStep({
+	integration,
+	tokenAuth,
+	onDone,
+}: {
+	integration: IntegrationManifest;
+	tokenAuth: TokenAuth;
+	onDone: () => void;
+}) {
+	const [connected, setConnected] = useState(false);
+	if (connected) {
+		return (
+			<div className="space-y-4">
+				<Alert>
+					<CircleCheck />
+					<AlertTitle>{integration.name} is connected</AlertTitle>
+					<AlertDescription>
+						Its widgets and page now load data.
+					</AlertDescription>
+				</Alert>
+				<Button size="sm" onClick={onDone}>
+					Done
+				</Button>
+			</div>
+		);
+	}
+	return (
+		<div className="space-y-2 text-sm">
+			<p className="text-muted-foreground">
+				Paste the token from the previous step.
+			</p>
+			<TokenForm
+				integrationId={integration.id}
+				tokenAuth={tokenAuth}
+				onConnected={() => setConnected(true)}
+			/>
 		</div>
 	);
 }

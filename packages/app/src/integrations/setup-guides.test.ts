@@ -29,6 +29,8 @@ describe("setup guides", () => {
 		}
 		// Google "Desktop app" clients accept any loopback port: nothing to register.
 		expect(usesRedirect("gmail")).toBe(false);
+		// Pasted token, no OAuth app.
+		expect(usesRedirect("vercel")).toBe(false);
 	});
 
 	it("fills in the redirect URI", () => {

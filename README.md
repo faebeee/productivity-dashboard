@@ -1,6 +1,6 @@
 # Productivity Dashboard
 
-A personal, local-first **desktop app** that brings work from **GitHub**, **Jira Cloud**, **Gmail**, **Google Calendar**, **Outlook** (mail and calendar, Microsoft 365 or personal) and **Sentry** onto one customizable page, plus a unified **My Work** feed. Each source also has its own overview page in the sidebar, with headline numbers, breakdowns and full lists. The **Urgent** view (in the sidebar with a live count, also available as a widget) shows only what needs you soon:
+A personal, local-first **desktop app** that brings work from **GitHub**, **Jira Cloud**, **Gmail**, **Google Calendar**, **Outlook** (mail and calendar, Microsoft 365 or personal), **Sentry** and **Vercel** onto one customizable page, plus a unified **My Work** feed. Each source also has its own overview page in the sidebar, with headline numbers, breakdowns and full lists. The **Urgent** view (in the sidebar with a live count, also available as a widget) shows only what needs you soon:
 
 | Source | Urgent when… |
 |---|---|
@@ -30,7 +30,7 @@ Then open **Integrations**, enter the OAuth client for each provider, and click 
 
 To install the desktop app on macOS, run `npm run install-app`. It copies the last build into `/Applications` (building first if there is none), and quits and replaces a running copy. Your data stays. Options: `--build` rebuilds first (only the `.app`, no DMG), `--user` installs into `~/Applications`, `--dir <path>` installs elsewhere, `--open` launches it afterwards. Pass them after `--`, e.g. `npm run install-app -- --build --open`.
 
-Built-in OAuth apps: put `DASHBOARD_<CLIENT>_CLIENT_ID` and `DASHBOARD_<CLIENT>_CLIENT_SECRET` in the repo's `.env` (e.g. `DASHBOARD_GITHUB_CLIENT_ID`; `<CLIENT>` is the OAuth client id: `GITHUB`, `GOOGLE`, `ATLASSIAN`, `SENTRY`, `MICROSOFT`). They're compiled into the build and used unless you save your own OAuth app on the Integrations page; **Use built-in OAuth app** removes yours again. Anyone with the build can extract them, so don't hand builds out with secrets you want to keep private.
+Built-in OAuth apps: copy `.env.example` to `.env` and fill in `DASHBOARD_<CLIENT>_CLIENT_ID` and `DASHBOARD_<CLIENT>_CLIENT_SECRET` (e.g. `DASHBOARD_GITHUB_CLIENT_ID`; `<CLIENT>` is the OAuth client id: `GITHUB`, `GOOGLE`, `ATLASSIAN`, `SENTRY`, `MICROSOFT`). They're compiled into the build and used unless you save your own OAuth app on the Integrations page; **Use built-in OAuth app** removes yours again. Anyone with the build can extract them, so don't hand builds out with secrets you want to keep private.
 
 The install script signs the app with a self-signed certificate ("Productivity Dashboard Local Signing", created in your login keychain on first run by `apps/desktop/scripts/setup-signing.sh`). Without it, every build gets a new ad-hoc identity and the Keychain stops handing it the encryption keys, so client secrets, LLM keys and tokens look lost after an update. The first time a signed build runs, macOS asks once per key: choose **Always Allow**.
 
@@ -156,6 +156,18 @@ Integrations contribute through `getActivity` and `getMetrics`.
 By default only your **primary** Google calendar (or your default Outlook calendar) is read. To add others (team calendars, calendars shared with you, subscriptions), go to **Preferences → Google Calendar** / **Outlook Calendar** or click **Choose calendars** on the Integrations page, then tick them. Selected calendars feed the agenda, Today, Urgent, Waiting, Insights and meeting prep. A meeting that appears on several calendars is shown once. Events on shared calendars that you aren't invited to never count as "yours" (e.g. for pending replies).
 
 This uses a generic `choice-list` setting: an integration declares it in `settings` and serves the options through `loadSettingOptions`, and Preferences renders them as checkboxes.
+
+## Vercel deployments
+
+The Vercel page (and the *Vercel deployments* widget) shows the deployments of the projects you follow: what's building now, the latest production deployment of each project, and recently finished ones (ready, failed, canceled) with branch, commit message, author and build time. Rows open the deployment in Vercel. It refreshes every 30 seconds while shown.
+
+Choose the projects in **Preferences → Vercel** (or **Choose projects** on the Integrations page). They're listed from your personal account and your teams. Select none to follow all of them; then the newest deployments of each account and team are read instead. Up to 20 projects are checked, one request each; projects that fail (removed, no access) are counted as skipped.
+
+**Connecting:** Vercel signs in with a personal access token, not OAuth. Create one in Vercel → Account Settings → Tokens, scoped to the team your projects are in, and paste it on the Integrations page (or in its Guided setup). *Replace token* swaps it, e.g. when it expires. Sign in with Vercel isn't used because its tokens can only read projects and deployments with API permissions Vercel still keeps in private beta.
+
+The token goes straight to the token vault (`vault_stage_token`), which keeps it like an OAuth token and never hands it back. Integrations can opt into this with `tokenAuth` on their backend instead of an OAuth app.
+
+Vercel tokens can't be made read-only, but the vault only sends this one with `GET` requests to `/v2/user`, `/v2/teams`, `/v9/projects` and `/v6/deployments` on `api.vercel.com` (exact paths, so e.g. a project's environment variables stay out of reach).
 
 ## Dependabot alerts
 

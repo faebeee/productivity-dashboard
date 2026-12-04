@@ -120,6 +120,14 @@ export interface TokenVault {
 		codeVerifier: string | null;
 		request: OAuthTokenRequest;
 	}): Promise<ExchangedConnection>;
+	/**
+	 * Keeps a token the user pasted (integrations with `tokenAuth`) as the
+	 * pending connection, like `exchangeCode` does.
+	 */
+	stageToken(input: {
+		integrationId: string;
+		token: string;
+	}): Promise<ExchangedConnection>;
 	/** Makes the pending tokens the integration's tokens. */
 	commit(integrationId: string): Promise<void>;
 	/** Drops pending tokens (connecting failed half-way). */

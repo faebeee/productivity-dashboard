@@ -29,6 +29,7 @@ import {
 import { OAuthClientForm } from "./oauth-client-form";
 import { OAuthSetupHint } from "./oauth-setup-hint";
 import { SetupWizard } from "./setup-wizard";
+import { TokenForm } from "./token-form";
 
 interface ConnectionCardProps {
 	integration: IntegrationManifest;
@@ -46,6 +47,8 @@ export function ConnectionCard({
 	const disconnect = useDisconnectIntegration();
 	const [editingClient, setEditingClient] = useState(false);
 	const [wizardOpen, setWizardOpen] = useState(false);
+	const [replacingToken, setReplacingToken] = useState(false);
+	const tokenAuth = status?.tokenAuth;
 	const Icon = integration.icon;
 	const connected = status?.connected ?? false;
 	const configured = status?.configured ?? false;
@@ -117,6 +120,15 @@ export function ConnectionCard({
 					</Alert>
 				)}
 
+				{tokenAuth && (!connected || replacingToken) && (
+					<TokenForm
+						integrationId={integration.id}
+						tokenAuth={tokenAuth}
+						onConnected={() => setReplacingToken(false)}
+						onCancel={connected ? () => setReplacingToken(false) : undefined}
+					/>
+				)}
+
 				{showClientForm && (
 					<OAuthClientForm
 						oauthClientId={client.id}
@@ -132,7 +144,7 @@ export function ConnectionCard({
 
 				<OAuthSetupHint
 					setup={integration.setup}
-					callbackUrl={status?.callbackUrl}
+					callbackUrl={tokenAuth ? undefined : status?.callbackUrl}
 				/>
 				<p>
 					{integration.widgets.length} widget
@@ -150,7 +162,17 @@ export function ConnectionCard({
 						<Wand2 /> Guided setup
 					</Button>
 				)}
-				{configured &&
+				{tokenAuth && connected && !replacingToken && (
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => setReplacingToken(true)}
+					>
+						Replace token
+					</Button>
+				)}
+				{client &&
+					configured &&
 					(connect.isPending ? (
 						<Button variant="outline" size="sm" onClick={connect.cancel}>
 							Cancel
@@ -201,7 +223,7 @@ export function ConnectionCard({
 							Use built-in OAuth app
 						</Button>
 					)}
-				{configured && !editingClient && (
+				{client && configured && !editingClient && (
 					<Button
 						variant="ghost"
 						size="sm"

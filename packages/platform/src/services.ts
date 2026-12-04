@@ -118,7 +118,7 @@ const callbackPath = ({
 	id,
 	oauthClient,
 }: Pick<IntegrationBackend, "id" | "oauthClient">) =>
-	`/oauth/${encodeURIComponent(oauthClient.sharedRedirectUri ? oauthClient.id : id)}/callback`;
+	`/oauth/${encodeURIComponent(oauthClient?.sharedRedirectUri ? oauthClient.id : id)}/callback`;
 
 export async function createServices(host: Host): Promise<Services> {
 	const [driver, key] = await Promise.all([
@@ -156,9 +156,13 @@ export async function createServices(host: Host): Promise<Services> {
 	const oauthCallbackUrl = (
 		integration: Pick<IntegrationBackend, "id" | "oauthClient">,
 	) =>
-		`http://${integration.oauthClient.redirectHost ?? "127.0.0.1"}:${OAUTH_LOOPBACK_PORT}${callbackPath(integration)}`;
+		`http://${integration.oauthClient?.redirectHost ?? "127.0.0.1"}:${OAUTH_LOOPBACK_PORT}${callbackPath(integration)}`;
 
 	const oauthProvider = async (integration: IntegrationBackend) => {
+		// Integrations with a pasted token (tokenAuth) have no OAuth app.
+		if (!integration.oauthClient || !integration.createOAuthProvider) {
+			return null;
+		}
 		const credentials = await oauthClients.get(integration.oauthClient.id);
 		return credentials
 			? integration.createOAuthProvider(
@@ -179,9 +183,11 @@ export async function createServices(host: Host): Promise<Services> {
 			pending = (async () => {
 				const tokens = await connections.legacyTokens(integration.id);
 				if (!tokens) return;
-				const credentials = (await oauthClients.get(
-					integration.oauthClient.id,
-				)) ?? { clientId: "", clientSecret: "" };
+				const credentials = (integration.oauthClient &&
+					(await oauthClients.get(integration.oauthClient.id))) || {
+					clientId: "",
+					clientSecret: "",
+				};
 				await tokenVault.importTokens({
 					integrationId: integration.id,
 					tokens,

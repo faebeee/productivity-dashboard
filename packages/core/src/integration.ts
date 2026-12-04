@@ -192,10 +192,50 @@ export interface AccountInfo {
 }
 
 /**
- * Data-access half of an integration: OAuth and provider calls. Lives in
+ * Sign-in with a token the user creates at the provider and pastes (for
+ * providers whose OAuth can't reach the API needed). The token vault keeps
+ * it like an OAuth token; it's never refreshed.
+ */
+export interface TokenAuth {
+	/** What to paste, e.g. "Vercel access token". */
+	label: string;
+	/** Where the user creates it. */
+	createUrl: string;
+	/** One sentence on creating it (scope, expiry). */
+	hint: string;
+}
+
+/** How an integration signs in: through an OAuth app, or a pasted token. */
+export type IntegrationAuth =
+	| {
+			/** The OAuth app this integration authenticates with (may be shared). */
+			oauthClient: OAuthClientRef;
+			createOAuthProvider(
+				credentials: OAuthClientCredentials,
+				redirectUri: string,
+			): OAuthProvider;
+			tokenAuth?: never;
+	  }
+	| {
+			tokenAuth: TokenAuth;
+			oauthClient?: never;
+			createOAuthProvider?: never;
+	  };
+
+/** Pure: the integration signs in through an OAuth app. */
+export const usesOAuth = (
+	backend: Pick<IntegrationBackend, "oauthClient">,
+): backend is Pick<IntegrationBackend, "oauthClient"> & {
+	oauthClient: OAuthClientRef;
+} => backend.oauthClient !== undefined;
+
+/**
+ * Data-access half of an integration: sign-in and provider calls. Lives in
  * `integration.ts` files; the UI reaches it only through `fetchers.ts`.
  */
-export interface IntegrationBackend {
+export type IntegrationBackend = IntegrationBackendBase & IntegrationAuth;
+
+interface IntegrationBackendBase {
 	id: string;
 	/** User-editable settings for this integration (Preferences). */
 	settings?: IntegrationSetting[];
@@ -204,13 +244,7 @@ export interface IntegrationBackend {
 		ctx: IntegrationContext,
 		key: string,
 	): Promise<SettingOption[]>;
-	/** The OAuth app this integration authenticates with (may be shared). */
-	oauthClient: OAuthClientRef;
-	createOAuthProvider(
-		credentials: OAuthClientCredentials,
-		redirectUri: string,
-	): OAuthProvider;
-	/** Called once right after OAuth to label the account and capture meta. */
+	/** Called once right after sign-in to label the account and capture meta. */
 	describeAccount(ctx: IntegrationContext): Promise<AccountInfo>;
 	/** Items for the unified feed. Omit when the data isn't "work" (e.g. calendar). */
 	getFeedItems?(ctx: IntegrationContext): Promise<WorkItem[]>;

@@ -96,6 +96,15 @@ function createTauriTokenVault(): TokenVault {
 			return { ...info, expiresAt: date(info.expiresAt) };
 		},
 
+		async stageToken({ integrationId, token }) {
+			const info = await call<{
+				connection: string;
+				scopes: string[];
+				expiresAt: number | null;
+			}>("vault_stage_token", { integration: integrationId, token });
+			return { ...info, expiresAt: date(info.expiresAt) };
+		},
+
 		commit: (integration) => call("vault_commit", { integration }),
 		discard: (integration) => call("vault_discard", { integration }),
 		remove: (integration) => call("vault_remove", { integration }),

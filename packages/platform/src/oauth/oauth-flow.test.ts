@@ -3,9 +3,16 @@ import type { OAuthProvider } from "@dashboard/core/oauth";
 import { describe, expect, it, vi } from "vitest";
 import { BrowserAuthError, type TokenVault } from "../host";
 import type { ConnectionRepository } from "../repositories/connection-repository";
-import { type BrowserAuthorizer, connectIntegration } from "./oauth-flow";
+import {
+	type BrowserAuthorizer,
+	connectIntegration,
+	connectWithToken,
+} from "./oauth-flow";
 
-function setup(respond: (authorizationUrl: URL) => string) {
+function setup(
+	respond: (authorizationUrl: URL) => string,
+	clientSecret = "secret",
+) {
 	const provider: OAuthProvider = {
 		createAuthorizationUrl: vi.fn(async ({ state }) => {
 			const url = new URL("https://auth.example.com/authorize");
@@ -13,7 +20,7 @@ function setup(respond: (authorizationUrl: URL) => string) {
 			return url;
 		}),
 		tokenRequest: {
-			credentials: { clientId: "id", clientSecret: "secret" },
+			credentials: { clientId: "id", clientSecret },
 			redirectUri: "http://127.0.0.1:47390/oauth/test/callback",
 			pkce: true,
 			scopes: ["read"],
@@ -30,6 +37,7 @@ function setup(respond: (authorizationUrl: URL) => string) {
 	} as unknown as TokenVault;
 	const integration = {
 		id: "test",
+		oauthClient: { id: "test", label: "Test app" },
 		describeAccount: vi.fn(async () => ({ label: "me", meta: { x: 1 } })),
 	} as unknown as IntegrationBackend;
 	const connections = { save: vi.fn() } as unknown as ConnectionRepository;
@@ -49,6 +57,17 @@ const callback = "http://127.0.0.1:47390/oauth/test/callback";
 const stateOf = (url: URL) => url.searchParams.get("state");
 
 describe("connectIntegration", () => {
+	it("refuses to start without the client secret the provider needs", async () => {
+		const authorize = vi.fn(() => callback);
+		const { run, vault } = setup(authorize, " ");
+		await expect(run()).rejects.toMatchObject({
+			code: "not_configured",
+			message: expect.stringMatching(/Test app has no client secret/),
+		});
+		expect(authorize).not.toHaveBeenCalled();
+		expect(vault.exchangeCode).not.toHaveBeenCalled();
+	});
+
 	it("has the vault exchange the code with the matching verifier, then saves the account", async () => {
 		const { run, provider, connections, integration, vault } = setup(
 			(url) => `${callback}?code=abc&state=${stateOf(url)}`,
@@ -184,5 +203,75 @@ describe("connectIntegration", () => {
 		expect(states[0]).not.toBe(verifiers[0]);
 		for (const value of [...states, ...verifiers])
 			expect(value.length).toBeGreaterThanOrEqual(32);
+	});
+});
+
+describe("connectWithToken", () => {
+	function tokenSetup(describe = async () => ({ label: "ada" })) {
+		const vault = {
+			stageToken: vi.fn(async () => ({
+				connection: "vercel#pending",
+				scopes: [],
+				expiresAt: null,
+			})),
+			commit: vi.fn(async () => {}),
+			discard: vi.fn(async () => {}),
+		} as unknown as TokenVault;
+		const integration = {
+			id: "vercel",
+			tokenAuth: { label: "Token", createUrl: "https://x", hint: "h" },
+			describeAccount: vi.fn(describe),
+		} as unknown as IntegrationBackend;
+		const connections = { save: vi.fn() } as unknown as ConnectionRepository;
+		return { vault, integration, connections };
+	}
+
+	it("stages the token, reads the account through it, then commits", async () => {
+		const { vault, integration, connections } = tokenSetup();
+		await expect(
+			connectWithToken({ integration, token: "vcp_1", connections, vault }),
+		).resolves.toEqual({ label: "ada" });
+		expect(vault.stageToken).toHaveBeenCalledWith({
+			integrationId: "vercel",
+			token: "vcp_1",
+		});
+		expect(integration.describeAccount).toHaveBeenCalledWith({
+			connection: "vercel#pending",
+			meta: {},
+		});
+		expect(vault.commit).toHaveBeenCalledWith("vercel");
+		expect(connections.save).toHaveBeenCalledWith({
+			integrationId: "vercel",
+			scopes: [],
+			accountLabel: "ada",
+			meta: {},
+		});
+	});
+
+	it("keeps the old connection when the new token can't read the account", async () => {
+		const { vault, integration, connections } = tokenSetup(async () => {
+			throw new Error("403");
+		});
+		await expect(
+			connectWithToken({ integration, token: "bad", connections, vault }),
+		).rejects.toMatchObject({ code: "exchange_failed", message: "403" });
+		expect(vault.commit).not.toHaveBeenCalled();
+		expect(vault.discard).toHaveBeenCalledWith("vercel");
+		expect(connections.save).not.toHaveBeenCalled();
+	});
+
+	it("refuses an empty token and OAuth integrations", async () => {
+		const { vault, integration, connections } = tokenSetup();
+		await expect(
+			connectWithToken({ integration, token: "  ", connections, vault }),
+		).rejects.toMatchObject({ code: "not_configured" });
+		const oauth = {
+			id: "github",
+			oauthClient: { id: "github", label: "GitHub OAuth app" },
+		} as unknown as IntegrationBackend;
+		await expect(
+			connectWithToken({ integration: oauth, token: "t", connections, vault }),
+		).rejects.toThrow(/signs in with OAuth/);
+		expect(vault.stageToken).not.toHaveBeenCalled();
 	});
 });

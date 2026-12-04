@@ -6,6 +6,7 @@ dist
 *.local
 .env
 .env.*
+!.env.example
 # temp files of the TanStack Router generator
 .tanstack
 

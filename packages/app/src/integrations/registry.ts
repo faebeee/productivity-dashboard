@@ -6,6 +6,7 @@ import { jiraManifest } from "./jira/manifest";
 import { outlookManifest } from "./outlook/manifest";
 import { outlookCalendarManifest } from "./outlook-calendar/manifest";
 import { sentryManifest } from "./sentry/manifest";
+import { vercelManifest } from "./vercel/manifest";
 
 /**
  * UI-facing list of installed integrations.
@@ -20,6 +21,7 @@ export const integrationManifests: readonly IntegrationManifest[] = [
 	outlookManifest,
 	outlookCalendarManifest,
 	sentryManifest,
+	vercelManifest,
 ];
 
 export function getIntegrationManifest(id: string) {
