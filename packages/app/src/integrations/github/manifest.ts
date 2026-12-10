@@ -8,8 +8,8 @@ import {
 import { createWorkItemWidget } from "#/components/widget-kit/create-work-item-widget";
 import { GITHUB_ID } from "./constants";
 import { DependabotWidget } from "./dependabot-view";
+import { GitHubDetailView } from "./detail-view";
 import { GitHubOverview } from "./overview";
-import { PullRequestDetailView } from "./pull-request-detail-view";
 import { githubQueries } from "./queries";
 import { githubSetupGuide } from "./setup-guide";
 import { WorkflowRunsWidget } from "./workflow-runs-view";
@@ -25,7 +25,7 @@ export const githubManifest: IntegrationManifest = {
 		label: "GitHub → Developer settings → OAuth Apps",
 	},
 	setupGuide: githubSetupGuide,
-	details: { Component: PullRequestDetailView },
+	details: { Component: GitHubDetailView },
 	overview: { Component: GitHubOverview, scoped: true },
 	widgets: [
 		createWorkItemWidget({

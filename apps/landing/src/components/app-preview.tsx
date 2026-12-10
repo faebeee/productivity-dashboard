@@ -2,7 +2,6 @@ import { cn } from "@dashboard/ui/lib/utils";
 import {
 	Bug,
 	CalendarDays,
-	ChartColumn,
 	GitPullRequest,
 	Hourglass,
 	Inbox,
@@ -28,7 +27,6 @@ const NAV = [
 	{ icon: LayoutDashboard, label: "Dashboard" },
 	{ icon: Radio, label: "Live" },
 	{ icon: Hourglass, label: "Waiting" },
-	{ icon: ChartColumn, label: "Insights" },
 ];
 
 const TILES = [

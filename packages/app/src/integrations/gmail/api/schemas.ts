@@ -8,7 +8,6 @@ export const gmailMessageListSchema = z.object({
 	messages: z
 		.array(z.object({ id: z.string(), threadId: z.string() }))
 		.default([]),
-	resultSizeEstimate: z.number().optional(),
 });
 
 export const gmailMessageSchema = z.object({

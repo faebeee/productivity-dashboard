@@ -1,4 +1,5 @@
 import type { IntegrationBackend } from "@dashboard/core/integration";
+import { crewmeisterBackend } from "./crewmeister/integration";
 import { githubBackend } from "./github/integration";
 import { gmailBackend } from "./gmail/integration";
 import { googleCalendarBackend } from "./google-calendar/integration";
@@ -18,6 +19,7 @@ export const integrationBackends: readonly IntegrationBackend[] = [
 	outlookCalendarBackend,
 	sentryBackend,
 	vercelBackend,
+	crewmeisterBackend,
 ];
 
 export function getIntegrationBackend(

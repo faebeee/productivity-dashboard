@@ -2,7 +2,7 @@ import type { CalendarEvent } from "@dashboard/core/calendar-event";
 import type { ActivityItem, ActivityKind } from "@dashboard/core/insights";
 import type { TodayItem } from "@dashboard/core/today";
 import type { WaitingItem } from "@dashboard/core/waiting";
-import { groupActivity, summarizeCommits } from "#/features/insights/summary";
+import { groupActivity, summarizeCommits } from "#/features/activity/summary";
 import type { StandupSection } from "#/lib/standup";
 import { formatDuration, localDayKey } from "#/lib/time";
 
@@ -14,6 +14,8 @@ export interface TimelineEntry {
 	label: string;
 	title: string;
 	context?: string;
+	/** Longer text, e.g. a commit's description (AI summary only). */
+	description?: string;
 	source?: string;
 	kind: ActivityKind | "today_done";
 	url?: string;
@@ -131,7 +133,7 @@ function dayLabel(key: string, now: Date): string {
 /**
  * Pure: everything for the daily review and the standup text.
  *
- * - Done: activity (grouped like the Insights summary) plus Today-list items
+ * - Done: activity (grouped by kind) plus Today-list items
  *   you ticked off. Meetings and sent mail become one count line each.
  * - Today: open Today items, then today's meetings as one line.
  * - Blockers: what you're waiting on others for, oldest first.
@@ -158,6 +160,7 @@ export function buildDailyReview(unfiltered: DailyReviewInput): DailyReview {
 			label: ACTIVITY_LABELS[a.kind],
 			title: a.title,
 			context: a.context,
+			description: a.description,
 			source: a.source,
 			kind: a.kind,
 			url: a.url,

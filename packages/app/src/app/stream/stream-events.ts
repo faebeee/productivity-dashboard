@@ -1,6 +1,6 @@
 import type { ActivityItem, ActivityKind } from "@dashboard/core/insights";
 import type { WorkItem, WorkItemKind } from "@dashboard/core/work-item";
-import { ACTIVITY_ITEM_KIND } from "#/features/insights/summary";
+import { ACTIVITY_ITEM_KIND } from "#/features/activity/summary";
 import { type StreamEvent, streamEventId } from "#/features/stream/stream";
 
 const ITEM_VERBS: Record<WorkItemKind, string> = {

@@ -48,11 +48,6 @@ export function createGmailService(api: GmailApi, accountEmail?: string) {
 		sentBetween: (from: Date, to: Date) =>
 			search(insightQueries.sent(from, to)),
 
-		/** Gmail's result estimate for a query (one cheap request). */
-		async estimate(q: string): Promise<number> {
-			return (await api.listMessages(q, 1)).resultSizeEstimate ?? 0;
-		},
-
 		/** One message for the detail view. */
 		message: async (id: string) =>
 			toEmailDetail(await api.getMessage(id), accountEmail),

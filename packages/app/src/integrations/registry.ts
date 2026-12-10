@@ -1,4 +1,5 @@
 import type { IntegrationManifest } from "@dashboard/core/integration";
+import { crewmeisterManifest } from "./crewmeister/manifest";
 import { githubManifest } from "./github/manifest";
 import { gmailManifest } from "./gmail/manifest";
 import { googleCalendarManifest } from "./google-calendar/manifest";
@@ -22,6 +23,7 @@ export const integrationManifests: readonly IntegrationManifest[] = [
 	outlookCalendarManifest,
 	sentryManifest,
 	vercelManifest,
+	crewmeisterManifest,
 ];
 
 export function getIntegrationManifest(id: string) {

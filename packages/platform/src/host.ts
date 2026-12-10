@@ -28,6 +28,8 @@ export interface Host {
 	 * "github"). Used when the user hasn't saved their own.
 	 */
 	builtInOAuthClients?: Readonly<Record<string, OAuthClientCredentials>>;
+	/** The app's version, e.g. "0.1.0" (shown in the sidebar). */
+	appVersion?: string;
 	/** Holds OAuth tokens outside this code and makes the API calls with them. */
 	tokenVault: TokenVault;
 	/**
@@ -127,6 +129,16 @@ export interface TokenVault {
 	stageToken(input: {
 		integrationId: string;
 		token: string;
+	}): Promise<ExchangedConnection>;
+	/**
+	 * Signs in with email and password at the integration's fixed login
+	 * endpoint (`tokenAuth.signIn: "password"`) and keeps the token it
+	 * returns as the pending connection. The password is never stored.
+	 */
+	stageLogin(input: {
+		integrationId: string;
+		username: string;
+		password: string;
 	}): Promise<ExchangedConnection>;
 	/** Makes the pending tokens the integration's tokens. */
 	commit(integrationId: string): Promise<void>;

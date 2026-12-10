@@ -1,8 +1,4 @@
-import type {
-	ActivityItem,
-	MetricSeries,
-	WeekRange,
-} from "@dashboard/core/insights";
+import type { ActivityItem } from "@dashboard/core/insights";
 import type { IntegrationBackend } from "@dashboard/core/integration";
 import { unwrap } from "@dashboard/core/result";
 import {
@@ -40,23 +36,4 @@ export async function fetchActivity(
 		items: items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
 		errors,
 	};
-}
-
-/** Weekly series from every source that reports metrics. */
-export async function fetchMetrics(
-	weeks: WeekRange[],
-	now: Date,
-): Promise<Collected<MetricSeries>> {
-	const sources = (await connectedBackends()).flatMap((backend) => {
-		const getMetrics = backend.getMetrics;
-		if (!getMetrics) return [];
-		return {
-			id: backend.id,
-			fetch: async () =>
-				unwrap(
-					await withIntegration(backend, (ctx) => getMetrics(ctx, weeks, now)),
-				),
-		};
-	});
-	return collectFromSources(sources);
 }

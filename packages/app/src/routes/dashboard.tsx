@@ -23,7 +23,7 @@ const searchSchema = z.object({
 
 export const dashboardRoute = createRoute({
 	getParentRoute: () => rootRoute,
-	path: "/",
+	path: "/dashboard",
 	validateSearch: searchSchema,
 	loader: ({ context }) =>
 		Promise.all([

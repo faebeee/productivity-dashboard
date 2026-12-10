@@ -6,6 +6,7 @@ import {
 	commitsOfPush,
 	createGitHubCommitService,
 	mergeCommits,
+	messageBody,
 	pushesFromActivity,
 	pushesSince,
 	reposPushedSince,
@@ -375,5 +376,33 @@ describe("groupCommits", () => {
 			["a/api", "fix", 2],
 			["a/web", "main", 1],
 		]);
+	});
+});
+
+describe("messageBody", () => {
+	it("keeps the description, without the subject and metadata trailers", () => {
+		expect(
+			messageBody(
+				[
+					"Fix rounding in cart totals",
+					"",
+					"Totals were summed as floats and drifted by a cent.",
+					"Now they're summed in cents.",
+					"",
+					"Refs: SHOP-42",
+					"Co-authored-by: Grace <grace@example.com>",
+					"Signed-off-by: Ada <ada@example.com>",
+				].join("\n"),
+			),
+		).toBe(
+			"Totals were summed as floats and drifted by a cent.\nNow they're summed in cents.\n\nRefs: SHOP-42",
+		);
+	});
+
+	it("is undefined for a one-line message or only trailers", () => {
+		expect(messageBody("Bump deps")).toBeUndefined();
+		expect(
+			messageBody("Bump deps\n\nSigned-off-by: Ada <ada@example.com>\n"),
+		).toBeUndefined();
 	});
 });

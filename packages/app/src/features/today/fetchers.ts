@@ -3,7 +3,9 @@ import {
 	sortByStart,
 } from "@dashboard/core/calendar-event";
 import { unwrap } from "@dashboard/core/result";
+import type { ClockStatus } from "@dashboard/core/time-tracking";
 import type { NewTodayItem, TodayItem } from "@dashboard/core/today";
+import type { WorkItem } from "@dashboard/core/work-item";
 import {
 	activeIntegrationIds,
 	withIntegration,
@@ -43,6 +45,58 @@ export async function setTodayDone(id: string, done: boolean): Promise<void> {
 
 export async function removeFromToday(id: string): Promise<void> {
 	await (await getServices()).today.delete(id);
+}
+
+/** Collected items plus how many sources were asked (0: nothing to show). */
+export interface FromSources<T> extends Collected<T> {
+	sourceCount: number;
+}
+
+/** Work in progress, from the sources that report it. */
+export type InProgress = FromSources<WorkItem>;
+
+/** What you're working on, from every source that knows (e.g. Jira), newest first. */
+export async function fetchInProgress(): Promise<InProgress> {
+	const connected = await activeIntegrationIds();
+	const sources = integrationBackends.flatMap((backend) => {
+		const getInProgressItems = backend.getInProgressItems;
+		if (!getInProgressItems || !connected.has(backend.id)) return [];
+		return {
+			id: backend.id,
+			fetch: async () =>
+				unwrap(
+					await withIntegration(backend, (ctx) => getInProgressItems(ctx)),
+				),
+		};
+	});
+	const { items, errors } = await collectFromSources(sources);
+	return {
+		items: items.sort(
+			(a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+		),
+		errors,
+		sourceCount: sources.length,
+	};
+}
+
+/** Whether you're clocked in, from every connected time tracker (e.g. Crewmeister). */
+export async function fetchClockStatus(): Promise<FromSources<ClockStatus>> {
+	const connected = await activeIntegrationIds();
+	const now = new Date();
+	const sources = integrationBackends.flatMap((backend) => {
+		const getClockStatus = backend.getClockStatus;
+		if (!getClockStatus || !connected.has(backend.id)) return [];
+		return {
+			id: backend.id,
+			fetch: async () => [
+				unwrap(
+					await withIntegration(backend, (ctx) => getClockStatus(ctx, now)),
+				),
+			],
+		};
+	});
+	const { items, errors } = await collectFromSources(sources);
+	return { items, errors, sourceCount: sources.length };
 }
 
 /** Today's events from every connected calendar, in start order. */

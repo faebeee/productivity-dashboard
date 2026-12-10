@@ -15,4 +15,6 @@ export const KIND_FOR_REASON: Record<AttentionReason, ItemKind> = {
 	important_email: "email",
 	production_error: "error",
 	security_alert: "security_alert",
+	time_tracking: "time",
+	absence_request: "absence",
 };

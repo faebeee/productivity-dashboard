@@ -177,6 +177,58 @@ export const githubCommitSchema = z.object({
 	author: githubUserSchema.nullable().optional(),
 });
 
+/** GET /repos/{o}/{r}/commits/{sha}: one commit with its stats and files. */
+export const githubCommitDetailSchema = z.object({
+	sha: z.string(),
+	html_url: z.string(),
+	commit: z.object({
+		message: z.string(),
+		author: z
+			.object({ name: z.string().optional(), date: z.string() })
+			.nullable()
+			.optional(),
+		committer: z
+			.object({ name: z.string().optional(), date: z.string() })
+			.nullable()
+			.optional(),
+	}),
+	author: githubUserSchema.nullable().optional(),
+	committer: githubUserSchema.nullable().optional(),
+	parents: z.array(z.object({ sha: z.string() })).default([]),
+	stats: z
+		.object({
+			additions: z.number().default(0),
+			deletions: z.number().default(0),
+			total: z.number().default(0),
+		})
+		.optional(),
+	files: z
+		.array(
+			z.object({
+				filename: z.string(),
+				status: z.string(),
+				additions: z.number(),
+				deletions: z.number(),
+			}),
+		)
+		.default([]),
+});
+
+/** GET /repos/{o}/{r}/commits/{sha}/pulls: PRs that contain the commit. */
+export const githubCommitPullListSchema = z.array(
+	z.object({
+		number: z.number(),
+		title: z.string(),
+		html_url: z.string(),
+		state: z.string(),
+		draft: z.boolean().optional(),
+		merged_at: z.string().nullable().optional(),
+	}),
+);
+
+export type GitHubCommitDetail = z.infer<typeof githubCommitDetailSchema>;
+export type GitHubCommitPullList = z.infer<typeof githubCommitPullListSchema>;
+
 export const githubCompareSchema = z.object({
 	commits: z.array(githubCommitSchema).default([]),
 });

@@ -3,8 +3,11 @@ import type { WorkScope } from "@dashboard/core/work-scope";
 import type { GitHubApi } from "./api/client";
 import { GITHUB_QUERIES } from "./constants";
 import {
+	type CommitDetail,
 	type PullRequestDetail,
+	parseCommitDetailRef,
 	parsePrDetailRef,
+	toCommitDetail,
 	toPullRequestDetail,
 } from "./detail";
 import { type GitHubPrKind, toWorkItem } from "./mapper";
@@ -89,6 +92,21 @@ export function createGitHubService(api: GitHubApi) {
 				checkRuns,
 				statuses,
 			});
+		},
+
+		/** Everything for the commit detail view (`detailRef` = "owner/repo@sha"). */
+		async commitDetail(ref: string): Promise<CommitDetail> {
+			const parsed = parseCommitDetailRef(ref);
+			if (!parsed) throw new Error(`Not a commit reference: ${ref}`);
+			const { repo, sha } = parsed;
+			// PRs and CI are extras: the commit shows without them.
+			const [commit, pulls, checkRuns, statuses] = await Promise.all([
+				api.commitDetail(repo, sha),
+				api.commitPulls(repo, sha).catch(() => []),
+				api.checkRuns(repo, sha).catch(() => ({ check_runs: [] })),
+				api.combinedStatus(repo, sha).catch(() => ({ statuses: [] })),
+			]);
+			return toCommitDetail({ repo, commit, pulls, checkRuns, statuses });
 		},
 
 		/** Your PRs (opened, assigned or to review) mentioning these ticket keys. */

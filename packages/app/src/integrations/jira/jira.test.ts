@@ -129,6 +129,12 @@ describe("jira service", () => {
 		expect(await jqlFor((s) => s.onRelease(scope))).toBe(expected);
 	});
 
+	it("finds what you're working on: in progress, assigned, not on release", async () => {
+		expect(await jqlFor((s) => s.inProgress())).toBe(
+			'statusCategory = 4 AND assignee = currentUser() AND status NOT IN ("On Release", "Bereit für Release") ORDER BY updated DESC',
+		);
+	});
+
 	it("finds old overdue issues with a separate due-date search and dedupes", async () => {
 		const issue = (id: string, extra: Record<string, unknown> = {}) => ({
 			id,

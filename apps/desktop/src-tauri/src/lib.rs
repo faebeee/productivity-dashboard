@@ -41,6 +41,7 @@ pub fn run() {
             vault::vault_remove,
             vault::vault_import,
             vault::vault_stage_token,
+            vault::vault_stage_login,
             vault::vault_request,
             desktop::show_window,
             desktop::quit_app,

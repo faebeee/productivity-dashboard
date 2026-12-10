@@ -1,10 +1,9 @@
+import { getHost } from "@dashboard/platform/host";
 import { Link } from "@tanstack/react-router";
 import {
-	ChartColumn,
 	History,
 	Hourglass,
 	LayoutDashboard,
-	ListTodo,
 	PlugZap,
 	Radio,
 	Search,
@@ -27,9 +26,7 @@ const MAIN_NAV = [
 	{ to: "/review", label: "Daily review", icon: History },
 	{ to: "/urgent", label: "Urgent", icon: Siren, badge: UrgentCount },
 	{ to: "/waiting", label: "Waiting", icon: Hourglass },
-	{ to: "/", label: "Dashboard", icon: LayoutDashboard },
-	{ to: "/feed", label: "My Work", icon: ListTodo },
-	{ to: "/insights", label: "Insights", icon: ChartColumn },
+	{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 ] as const;
 
 /** One entry per integration that ships an overview page. */
@@ -124,6 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 						icon={Settings2}
 					/>
 					<ThemeToggle />
+					<AppVersion />
 				</div>
 			</aside>
 
@@ -145,14 +143,12 @@ function NavLink({
 	badge: Badge,
 }: {
 	to:
-		| "/"
+		| "/dashboard"
 		| "/today"
 		| "/review"
 		| "/urgent"
 		| "/waiting"
-		| "/feed"
 		| "/live"
-		| "/insights"
 		| "/settings/integrations"
 		| "/settings/preferences";
 	label: string;
@@ -161,12 +157,7 @@ function NavLink({
 	badge?: ComponentType;
 }) {
 	return (
-		<Link
-			to={to}
-			activeOptions={{ exact: to === "/" }}
-			className={LINK_CLASS}
-			title={label}
-		>
+		<Link to={to} className={LINK_CLASS} title={label}>
 			<Icon className="size-4" />
 			<span className="hidden sm:inline">{label}</span>
 			{Badge && <Badge />}
@@ -188,5 +179,20 @@ export function PageHeader({
 				<p className="mt-1 text-sm text-muted-foreground">{description}</p>
 			)}
 		</header>
+	);
+}
+
+/** "v0.1.0" (plus "dev" in development), quietly, at the foot of the sidebar. */
+function AppVersion() {
+	const version = getHost().appVersion;
+	if (!version) return null;
+	const label = `v${version}${import.meta.env.DEV ? " dev" : ""}`;
+	return (
+		<p
+			className="hidden px-2 pt-1 text-[11px] text-muted-foreground/70 tabular-nums select-text md:block"
+			title={`Productivity Dashboard ${label}`}
+		>
+			{label}
+		</p>
 	);
 }

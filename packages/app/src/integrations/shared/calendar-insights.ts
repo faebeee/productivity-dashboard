@@ -1,10 +1,5 @@
 import type { CalendarEvent } from "@dashboard/core/calendar-event";
-import {
-	type ActivityItem,
-	type MetricSeries,
-	type WeekRange,
-	weekIndexOf,
-} from "@dashboard/core/insights";
+import type { ActivityItem } from "@dashboard/core/insights";
 import { formatDuration } from "#/lib/time";
 
 const minutes = (e: CalendarEvent, until: number) =>
@@ -44,30 +39,4 @@ export function meetingActivity(
 				.filter(Boolean)
 				.join(" · "),
 		}));
-}
-
-/** Pure: hours in meetings per week, counting only time that has passed. */
-export function meetingMetrics(
-	events: readonly CalendarEvent[],
-	weeks: readonly WeekRange[],
-	now: Date,
-	source: string,
-): MetricSeries[] {
-	const hours = weeks.map(() => 0);
-	for (const e of events) {
-		if (e.allDay) continue;
-		const i = weekIndexOf(new Date(e.start), weeks);
-		if (i >= 0) hours[i] = (hours[i] ?? 0) + minutes(e, now.getTime()) / 60;
-	}
-	return [
-		{
-			id: `${source}.meeting-hours`,
-			source,
-			label: "Time in meetings",
-			unit: "hours",
-			description:
-				"Hours in timed events you attended (declined ones don't count).",
-			values: hours.map((h) => Math.round(h * 10) / 10),
-		},
-	];
 }

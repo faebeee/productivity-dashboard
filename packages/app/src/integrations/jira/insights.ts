@@ -1,14 +1,9 @@
-import {
-	type ActivityItem,
-	countPerWeek,
-	type MetricSeries,
-	type WeekRange,
-} from "@dashboard/core/insights";
+import type { ActivityItem } from "@dashboard/core/insights";
 import type { JiraIssue } from "./api/schemas";
 import { JIRA_ID } from "./constants";
 import { toWorkItem } from "./mapper";
 
-/** Results per search for insights. */
+/** Results per activity search. */
 export const INSIGHTS_PAGE_SIZE = 100;
 
 /** JQL date, widened by a day: Jira evaluates it in your Jira profile's time zone. */
@@ -73,27 +68,5 @@ export function issueActivity(
 				(i) => !resolvedIds.has(i.id) && within(i.fields.updated, from, to),
 			)
 			.map((i) => toActivity(i, "issue_worked", i.fields.updated)),
-	];
-}
-
-/** Pure: issues resolved per week. */
-export function issueMetrics(
-	resolved: readonly JiraIssue[],
-	weeks: readonly WeekRange[],
-): MetricSeries[] {
-	return [
-		{
-			id: "jira.issues-resolved",
-			source: JIRA_ID,
-			label: "Issues resolved",
-			unit: "count",
-			description: "Jira issues assigned to you that were resolved each week.",
-			values: countPerWeek(
-				resolved.flatMap((i) =>
-					i.fields.resolutiondate ? [new Date(i.fields.resolutiondate)] : [],
-				),
-				weeks,
-			),
-		},
 	];
 }

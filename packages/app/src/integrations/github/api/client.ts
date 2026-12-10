@@ -4,6 +4,8 @@ import { GITHUB_ID, SEARCH_PAGE_SIZE } from "../constants";
 import {
 	githubCheckRunsSchema,
 	githubCombinedStatusSchema,
+	githubCommitDetailSchema,
+	githubCommitPullListSchema,
 	githubCommitSchema,
 	githubCompareSchema,
 	githubDependabotAlertListSchema,
@@ -120,6 +122,20 @@ export function createGitHubApi(connection: string, fetch?: FetchFn) {
 			http.get(
 				`${repoPath(repoFullName)}/commits/${encodeURIComponent(sha)}`,
 				githubCommitSchema,
+			),
+
+		/** One commit with its stats and changed files. */
+		commitDetail: (repoFullName: string, sha: string) =>
+			http.get(
+				`${repoPath(repoFullName)}/commits/${encodeURIComponent(sha)}`,
+				githubCommitDetailSchema,
+			),
+
+		/** Pull requests that contain a commit. */
+		commitPulls: (repoFullName: string, sha: string) =>
+			http.get(
+				`${repoPath(repoFullName)}/commits/${encodeURIComponent(sha)}/pulls`,
+				githubCommitPullListSchema,
 			),
 
 		/** One PR with its description rendered to HTML. */

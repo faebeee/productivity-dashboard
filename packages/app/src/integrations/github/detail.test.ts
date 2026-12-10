@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { GitHubPull } from "./api/schemas";
-import { parsePrDetailRef, prDetailRef, toPullRequestDetail } from "./detail";
+import type { GitHubCommitDetail, GitHubPull } from "./api/schemas";
+import {
+	commitDetailRef,
+	parseCommitDetailRef,
+	parsePrDetailRef,
+	prDetailRef,
+	toCommitDetail,
+	toPullRequestDetail,
+} from "./detail";
 
 const pull = (extra: Partial<GitHubPull> = {}): GitHubPull => ({
 	number: 42,
@@ -115,5 +122,112 @@ describe("toPullRequestDetail", () => {
 		expect(build({ pull: pull({ state: "closed" }) }).state).toBe("closed");
 		expect(build({ pull: pull({ draft: true }) }).state).toBe("draft");
 		expect(build({}).state).toBe("open");
+	});
+});
+
+describe("commit detail refs", () => {
+	it("round-trips and doesn't clash with PR refs", () => {
+		const sha = "0123456789abcdef0123456789abcdef01234567";
+		const ref = commitDetailRef("acme/web", sha);
+		expect(parseCommitDetailRef(ref)).toEqual({ repo: "acme/web", sha });
+		expect(parsePrDetailRef(ref)).toBeNull();
+		expect(parseCommitDetailRef(prDetailRef("acme/web", 42))).toBeNull();
+		expect(parseCommitDetailRef("acme/web@not-a-sha")).toBeNull();
+	});
+});
+
+describe("toCommitDetail", () => {
+	const commit = (
+		extra: Partial<GitHubCommitDetail> = {},
+	): GitHubCommitDetail => ({
+		sha: "abc1234def5678",
+		html_url: "https://github.com/acme/web/commit/abc1234def5678",
+		commit: {
+			message: "Fix rounding\n\nTotals were off by a cent.\n",
+			author: { name: "Ada", date: "2026-12-10T09:00:00Z" },
+			committer: { name: "Ada", date: "2026-12-10T09:00:00Z" },
+		},
+		author: { login: "ada" },
+		committer: { login: "ada" },
+		parents: [{ sha: "p1" }],
+		stats: { additions: 3, deletions: 1, total: 4 },
+		files: [
+			{
+				filename: "src/cart.ts",
+				status: "modified",
+				additions: 3,
+				deletions: 1,
+			},
+		],
+		...extra,
+	});
+	const empty = {
+		pulls: [],
+		checkRuns: { check_runs: [] },
+		statuses: { statuses: [] },
+	};
+
+	it("splits the message and maps stats and files", () => {
+		const detail = toCommitDetail({
+			repo: "acme/web",
+			commit: commit(),
+			...empty,
+		});
+		expect(detail).toMatchObject({
+			shortSha: "abc1234",
+			title: "Fix rounding",
+			body: "Totals were off by a cent.",
+			author: { name: "ada" },
+			committer: undefined,
+			isMerge: false,
+			additions: 3,
+			deletions: 1,
+			files: [{ path: "src/cart.ts", additions: 3, deletions: 1 }],
+		});
+	});
+
+	it("shows another committer, but not GitHub's web-flow", () => {
+		const rebased = toCommitDetail({
+			repo: "acme/web",
+			commit: commit({ committer: { login: "grace" } }),
+			...empty,
+		});
+		expect(rebased.committer?.name).toBe("grace");
+		const merged = toCommitDetail({
+			repo: "acme/web",
+			commit: commit({
+				committer: { login: "web-flow" },
+				parents: [{ sha: "p1" }, { sha: "p2" }],
+			}),
+			...empty,
+		});
+		expect(merged.committer).toBeUndefined();
+		expect(merged.isMerge).toBe(true);
+	});
+
+	it("links the pull requests that contain it", () => {
+		const detail = toCommitDetail({
+			repo: "acme/web",
+			commit: commit(),
+			...empty,
+			pulls: [
+				{
+					number: 7,
+					title: "Cart fixes",
+					html_url: "https://github.com/acme/web/pull/7",
+					state: "closed",
+					merged_at: "2026-12-10T12:00:00Z",
+				},
+			],
+		});
+		expect(detail.pullRequests).toEqual([
+			{
+				number: 7,
+				title: "Cart fixes",
+				url: "https://github.com/acme/web/pull/7",
+				state: "merged",
+				detailRef: "acme/web#7",
+			},
+		]);
 	});
 });

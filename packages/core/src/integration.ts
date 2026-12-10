@@ -5,13 +5,14 @@ import {
 	DEFAULT_ATTENTION_RULES,
 } from "./attention";
 import type { CalendarEvent } from "./calendar-event";
-import type { ActivityItem, MetricSeries, WeekRange } from "./insights";
+import type { ActivityItem } from "./insights";
 import type {
 	OAuthClientCredentials,
 	OAuthClientRef,
 	OAuthProvider,
 } from "./oauth";
 import type { Release, ReleaseQuery } from "./release";
+import type { ClockStatus } from "./time-tracking";
 import {
 	DEFAULT_WAITING_RULES,
 	type WaitingItem,
@@ -197,11 +198,17 @@ export interface AccountInfo {
  * it like an OAuth token; it's never refreshed.
  */
 export interface TokenAuth {
-	/** What to paste, e.g. "Vercel access token". */
+	/**
+	 * "token" (default): the user pastes an API token. "password": the user
+	 * signs in with email and password once; the token vault exchanges them
+	 * for a token at the provider's fixed login endpoint and keeps only that.
+	 */
+	signIn?: "token" | "password";
+	/** What to paste, e.g. "Vercel access token" (or the account, for "password"). */
 	label: string;
-	/** Where the user creates it. */
+	/** Where the user creates it (or manages the account, for "password"). */
 	createUrl: string;
-	/** One sentence on creating it (scope, expiry). */
+	/** One sentence on creating it (scope, expiry), or on signing in. */
 	hint: string;
 }
 
@@ -248,6 +255,10 @@ interface IntegrationBackendBase {
 	describeAccount(ctx: IntegrationContext): Promise<AccountInfo>;
 	/** Items for the unified feed. Omit when the data isn't "work" (e.g. calendar). */
 	getFeedItems?(ctx: IntegrationContext): Promise<WorkItem[]>;
+	/** What you're working on right now, most recently touched first (Today page). */
+	getInProgressItems?(ctx: IntegrationContext): Promise<WorkItem[]>;
+	/** Whether you're clocked in, and today's hours (Today page). Time trackers only. */
+	getClockStatus?(ctx: IntegrationContext, now: Date): Promise<ClockStatus>;
 	/**
 	 * What needs the user's attention soon (urgent view). Omit if nothing from
 	 * this provider is ever urgent. `now` is injected for testability.
@@ -256,17 +267,11 @@ interface IntegrationBackendBase {
 		ctx: IntegrationContext,
 		now: Date,
 	): Promise<AttentionItem[]>;
-	/** What you did between two moments (Insights summary / standup). */
+	/** What you did between two moments (Daily review, Today, Live). */
 	getActivity?(
 		ctx: IntegrationContext,
 		range: { from: Date; to: Date },
 	): Promise<ActivityItem[]>;
-	/** Weekly series for Insights trends, one value per requested week. */
-	getMetrics?(
-		ctx: IntegrationContext,
-		weeks: WeekRange[],
-		now: Date,
-	): Promise<MetricSeries[]>;
 	/** What you're waiting on others for (Waiting page). */
 	getWaitingItems?(ctx: IntegrationContext, now: Date): Promise<WaitingItem[]>;
 	/**

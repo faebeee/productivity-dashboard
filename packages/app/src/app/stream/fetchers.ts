@@ -1,6 +1,6 @@
 import type { IntegrationError } from "@dashboard/core/result";
+import { fetchActivity } from "#/features/activity/fetchers";
 import { fetchFeed } from "#/features/feed/fetchers";
-import { fetchActivity } from "#/features/insights/fetchers";
 import { STREAM_WINDOW_MS, type StreamEvent } from "#/features/stream/stream";
 import { eventsFromActivity, eventsFromWorkItems } from "./stream-events";
 

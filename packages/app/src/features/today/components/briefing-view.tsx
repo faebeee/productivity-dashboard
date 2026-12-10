@@ -89,9 +89,9 @@ export function BriefingView({ urgent, children }: BriefingViewProps) {
 				/>
 			</div>
 
-			<div className="grid items-start gap-4 xl:grid-cols-2">
+			<div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
 				<section
-					className="rounded-xl border bg-card shadow-xs"
+					className="min-w-0 rounded-xl border bg-card shadow-xs"
 					aria-label="Your day"
 				>
 					<header className="flex items-center gap-2 border-b px-4 py-2.5">
@@ -112,7 +112,9 @@ export function BriefingView({ urgent, children }: BriefingViewProps) {
 						</QueryState>
 					</div>
 				</section>
-				{children && <div className="grid gap-4">{children}</div>}
+				{children && (
+					<div className="grid min-w-0 grid-cols-1 gap-4">{children}</div>
+				)}
 			</div>
 		</div>
 	);

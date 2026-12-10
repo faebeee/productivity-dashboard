@@ -26,7 +26,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, State, Url};
 use tauri_plugin_http::reqwest::{
     self,
-    header::{HeaderName, HeaderValue, ACCEPT, SET_COOKIE},
+    header::{HeaderName, HeaderValue, ACCEPT, CONTENT_TYPE, SET_COOKIE},
     redirect,
 };
 use tokio::sync::{Mutex, MutexGuard};
@@ -66,6 +66,10 @@ struct Provider {
     /// None: the integration signs in with a token the user pastes (no
     /// OAuth, never refreshed); see `vault_stage_token`.
     token_endpoint: Option<&'static str>,
+    /// Some: the integration signs in with the user's email and password,
+    /// POSTed here once for a token (`vault_stage_login`). The password is
+    /// never stored; only the token is.
+    login_endpoint: Option<&'static str>,
     apis: &'static [Api],
 }
 
@@ -81,6 +85,7 @@ const GRAPH: &[Api] = &[Api {
 fn provider(integration: &str) -> Option<&'static Provider> {
     static GITHUB: Provider = Provider {
         token_endpoint: Some("https://github.com/login/oauth/access_token"),
+        login_endpoint: None,
         apis: &[Api {
             host: HostRule::Exact("api.github.com"),
             path_prefix: "/",
@@ -88,6 +93,7 @@ fn provider(integration: &str) -> Option<&'static Provider> {
     };
     static JIRA: Provider = Provider {
         token_endpoint: Some("https://auth.atlassian.com/oauth/token"),
+        login_endpoint: None,
         apis: &[Api {
             host: HostRule::Exact("api.atlassian.com"),
             path_prefix: "/",
@@ -95,6 +101,7 @@ fn provider(integration: &str) -> Option<&'static Provider> {
     };
     static GMAIL: Provider = Provider {
         token_endpoint: Some(GOOGLE_TOKEN),
+        login_endpoint: None,
         apis: &[Api {
             host: HostRule::Exact("gmail.googleapis.com"),
             path_prefix: "/gmail/",
@@ -102,6 +109,7 @@ fn provider(integration: &str) -> Option<&'static Provider> {
     };
     static GOOGLE_CALENDAR: Provider = Provider {
         token_endpoint: Some(GOOGLE_TOKEN),
+        login_endpoint: None,
         apis: &[Api {
             host: HostRule::Exact("www.googleapis.com"),
             path_prefix: "/calendar/",
@@ -109,10 +117,12 @@ fn provider(integration: &str) -> Option<&'static Provider> {
     };
     static OUTLOOK: Provider = Provider {
         token_endpoint: Some(MICROSOFT_TOKEN),
+        login_endpoint: None,
         apis: GRAPH,
     };
     static SENTRY: Provider = Provider {
         token_endpoint: Some("https://sentry.io/oauth/token/"),
+        login_endpoint: None,
         apis: &[Api {
             host: HostRule::WithSubdomains("sentry.io"),
             path_prefix: "/api/",
@@ -120,6 +130,7 @@ fn provider(integration: &str) -> Option<&'static Provider> {
     };
     static VERCEL: Provider = Provider {
         token_endpoint: None,
+        login_endpoint: None,
         apis: &[
             Api {
                 host: HostRule::Exact("api.vercel.com"),
@@ -139,7 +150,27 @@ fn provider(integration: &str) -> Option<&'static Provider> {
             },
         ],
     };
+    static CREWMEISTER: Provider = Provider {
+        token_endpoint: None,
+        login_endpoint: Some("https://api.crewmeister.com/api/v3/auth/user/"),
+        apis: &[
+            Api {
+                host: HostRule::Exact("api.crewmeister.com"),
+                path_prefix: "/api/v3/timetracking/",
+            },
+            Api {
+                host: HostRule::Exact("api.crewmeister.com"),
+                path_prefix: "/api/v3/absencemanager/",
+            },
+            // Only the user list (who you are), not the rest of platform-app.
+            Api {
+                host: HostRule::Exact("api.crewmeister.com"),
+                path_prefix: "/api/v3/platform-app/users",
+            },
+        ],
+    };
     match integration {
+        "crewmeister" => Some(&CREWMEISTER),
         "github" => Some(&GITHUB),
         "jira" => Some(&JIRA),
         "gmail" => Some(&GMAIL),
@@ -707,8 +738,21 @@ pub async fn vault_stage_token(
     if provider.token_endpoint.is_some() {
         return Err(VaultError::Invalid(format!("{integration} signs in with OAuth.")));
     }
+    if provider.login_endpoint.is_some() {
+        return Err(VaultError::Invalid(format!("{integration} signs in with email and password.")));
+    }
+    stage_pending(&vault, integration, pasted_token(&token)?).await
+}
+
+/// Keeps `token` as the integration's pending connection (no expiry, no
+/// refresh), until `vault_commit` or `vault_discard`.
+async fn stage_pending(
+    vault: &VaultState,
+    integration: &str,
+    access_token: String,
+) -> Result<TokenInfo, VaultError> {
     let tokens = TokenSet {
-        access_token: pasted_token(&token)?,
+        access_token,
         refresh_token: None,
         expires_at: None,
         scopes: Vec::new(),
@@ -728,6 +772,68 @@ pub async fn vault_stage_token(
         .await
         .insert(integration.to_string(), StoredConnection { tokens, client });
     Ok(info)
+}
+
+/// Limits on what a sign-in form may send: plausible, nothing more.
+const MAX_USERNAME_LEN: usize = 320;
+const MAX_PASSWORD_LEN: usize = 1024;
+
+/// Pure: the token from a login response, or why there is none.
+fn parse_login_response(status: u16, body: &str) -> Result<String, VaultError> {
+    if status == 401 || status == 403 {
+        return Err(VaultError::Unauthorized(
+            "The email or password was not accepted.".into(),
+        ));
+    }
+    if !(200..300).contains(&status) {
+        return Err(VaultError::Unauthorized(format!("Sign-in failed: HTTP {status}")));
+    }
+    let json: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    let token = json
+        .get("token")
+        .and_then(Value::as_str)
+        .ok_or_else(|| VaultError::Unauthorized("The sign-in response had no token.".into()))?;
+    pasted_token(token).map_err(|_| VaultError::Unauthorized("The sign-in response had no usable token.".into()))
+}
+
+/// Signs in with the user's email and password at the integration's fixed
+/// login endpoint and keeps the token it returns as the pending connection.
+/// The password is sent once and never stored.
+#[tauri::command]
+pub async fn vault_stage_login(
+    vault: State<'_, VaultState>,
+    integration: String,
+    username: String,
+    password: String,
+) -> Result<TokenInfo, VaultError> {
+    let (integration, _, provider) = parse_connection(&integration)?;
+    let endpoint = provider.login_endpoint.ok_or_else(|| {
+        VaultError::Invalid(format!("{integration} doesn't sign in with email and password."))
+    })?;
+    let username = username.trim();
+    if username.is_empty() || password.is_empty() {
+        return Err(VaultError::Invalid("Enter your email and password.".into()));
+    }
+    if username.len() > MAX_USERNAME_LEN || password.len() > MAX_PASSWORD_LEN {
+        return Err(VaultError::Invalid("That email or password is too long.".into()));
+    }
+    let body = serde_json::json!({ "username": username, "password": password }).to_string();
+    let response = vault
+        .http
+        .post(endpoint)
+        .header(ACCEPT, "application/json")
+        .header(CONTENT_TYPE, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|e| VaultError::Network(without_url(e).to_string()))?;
+    let status = response.status().as_u16();
+    let text = response
+        .text()
+        .await
+        .map_err(|e| VaultError::Network(without_url(e).to_string()))?;
+    let token = parse_login_response(status, &text)?;
+    stage_pending(&vault, integration, token).await
 }
 
 /// Makes the pending connection the integration's connection.
@@ -888,6 +994,10 @@ mod tests {
         assert!(allowed("vercel", "https://api.vercel.com/v6/deployments?projectId=p&teamId=t"));
         assert!(allowed("vercel", "https://api.vercel.com/v9/projects?limit=100"));
 
+        assert!(allowed("crewmeister", "https://api.crewmeister.com/api/v3/timetracking/stamps?sort=-timestamp"));
+        assert!(allowed("crewmeister", "https://api.crewmeister.com/api/v3/absencemanager/absences"));
+        assert!(allowed("crewmeister", "https://api.crewmeister.com/api/v3/platform-app/users?size=1"));
+
         // Another integration's API.
         assert!(!allowed("github", "https://api.atlassian.com/me"));
         // Other paths on a shared host.
@@ -899,6 +1009,12 @@ mod tests {
         assert!(!allowed("vercel", "https://api.vercel.com/v10/projects/p/env"));
         assert!(!allowed("vercel", "https://api.vercel.com/v2/teams/t/members"));
         assert!(!allowed("vercel", "https://vercel.com/v2/user"));
+        // Crewmeister: never its login, other users' tokens or settings.
+        assert!(!allowed("crewmeister", "https://api.crewmeister.com/api/v3/auth/user/"));
+        assert!(!allowed("crewmeister", "https://api.crewmeister.com/api/v3/platform-app/user-authentication-tokens"));
+        assert!(!allowed("crewmeister", "https://api.crewmeister.com/api/v3/platform-app/users/1/tokens"));
+        assert!(!allowed("crewmeister", "https://api.crewmeister.com/api/v3/notifications/user-push-tokens"));
+        assert!(!allowed("crewmeister", "https://api.crewmeister-stage.com/api/v3/timetracking/stamps"));
         // Look-alike hosts.
         assert!(!allowed("github", "https://api.github.com.evil.example/user"));
         assert!(!allowed("sentry", "https://evilsentry.io/api/0/"));
@@ -909,6 +1025,25 @@ mod tests {
         assert!(!allowed("github", "https://api.github.com:8443/user"));
         // Dot segments are resolved before the check.
         assert!(!allowed("google-calendar", "https://www.googleapis.com/calendar/../drive/v3/files"));
+    }
+
+    #[test]
+    fn takes_only_the_token_from_login_responses() {
+        assert_eq!(
+            parse_login_response(200, r#"{"token":"eyJ.abc.def"}"#).ok(),
+            Some("eyJ.abc.def".into())
+        );
+        assert!(matches!(
+            parse_login_response(401, r#"{"message":"bad credentials"}"#),
+            Err(VaultError::Unauthorized(_))
+        ));
+        assert!(parse_login_response(500, "").is_err());
+        assert!(parse_login_response(200, r#"{"no":"token"}"#).is_err());
+        assert!(parse_login_response(200, r#"{"token":"a b\r\nX-Injected: 1"}"#).is_err());
+        // Only Crewmeister signs in with a password; it takes no pasted token.
+        assert!(provider("crewmeister").unwrap().login_endpoint.is_some());
+        assert!(provider("crewmeister").unwrap().token_endpoint.is_none());
+        assert!(provider("vercel").unwrap().login_endpoint.is_none());
     }
 
     #[test]

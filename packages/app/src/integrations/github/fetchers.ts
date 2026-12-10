@@ -26,6 +26,9 @@ export const fetchGitHubPullRequest = (ref: string) =>
 		githubService(ctx).pullRequestDetail(ref),
 	);
 
+export const fetchGitHubCommit = (ref: string) =>
+	withIntegration(githubBackend, (ctx) => githubService(ctx).commitDetail(ref));
+
 /** Days of commits shown on the GitHub page. */
 export const RECENT_COMMIT_DAYS = 7;
 

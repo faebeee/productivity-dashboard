@@ -9,7 +9,9 @@ import { localDayKey } from "#/lib/time";
 import {
 	addToToday,
 	fetchAgenda,
+	fetchClockStatus,
 	fetchCompletedSince,
+	fetchInProgress,
 	fetchToday,
 	removeFromToday,
 	setTodayDone,
@@ -21,6 +23,21 @@ export const todayQueries = {
 		queryOptions({
 			queryKey: [...queryKeys.combined, "agenda", localDayKey(day.getTime())],
 			queryFn: () => fetchAgenda(day),
+		}),
+
+	/** Provider data: refreshed with the other integrations. */
+	/** Clocked in or not: refreshed every minute so the hours keep counting. */
+	clock: () =>
+		queryOptions({
+			queryKey: [...queryKeys.combined, "clock"],
+			queryFn: () => fetchClockStatus(),
+			refetchInterval: 60_000,
+		}),
+
+	inProgress: () =>
+		queryOptions({
+			queryKey: [...queryKeys.combined, "in-progress"],
+			queryFn: () => fetchInProgress(),
 		}),
 
 	list: () =>

@@ -4,7 +4,7 @@ import { Input } from "@dashboard/ui/components/input";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { describeConnectError } from "../connect-errors";
-import { useConnectWithToken } from "../queries";
+import { useConnectWithLogin, useConnectWithToken } from "../queries";
 
 interface TokenFormProps {
 	integrationId: string;
@@ -16,10 +16,19 @@ interface TokenFormProps {
 }
 
 /**
- * Paste an API token to connect. It goes straight to the token vault and
- * is never shown again; the field is cleared afterwards.
+ * Paste an API token to connect, or sign in with email and password
+ * (`tokenAuth.signIn: "password"`). Either goes straight to the token vault
+ * and is never shown again; the fields are cleared afterwards.
  */
-export function TokenForm({
+export function TokenForm(props: TokenFormProps) {
+	return props.tokenAuth.signIn === "password" ? (
+		<LoginForm {...props} />
+	) : (
+		<PastedTokenForm {...props} />
+	);
+}
+
+function PastedTokenForm({
 	integrationId,
 	tokenAuth,
 	onConnected,
@@ -83,6 +92,100 @@ export function TokenForm({
 				>
 					{connect.isPending && <Loader2 className="animate-spin" />}
 					Connect
+				</Button>
+				{onCancel && (
+					<Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+						Cancel
+					</Button>
+				)}
+			</div>
+		</form>
+	);
+}
+
+/** Email and password: the vault signs in once and keeps only the token. */
+function LoginForm({
+	integrationId,
+	tokenAuth,
+	onConnected,
+	onCancel,
+}: TokenFormProps) {
+	const id = useId();
+	const [username, setUsername] = useState("");
+	const [password, setPassword] = useState("");
+	const connect = useConnectWithLogin(integrationId);
+
+	const submit = (event: FormEvent) => {
+		event.preventDefault();
+		connect.mutate(
+			{ username, password },
+			{
+				onSuccess: () => {
+					setUsername("");
+					onConnected?.();
+				},
+				// Never keep a password around, right or wrong.
+				onSettled: () => setPassword(""),
+			},
+		);
+	};
+
+	return (
+		<form onSubmit={submit} className="mt-3 space-y-2">
+			<p className="text-xs font-medium text-foreground">{tokenAuth.label}</p>
+			<label htmlFor={`${id}-username`} className="sr-only">
+				Email
+			</label>
+			<Input
+				id={`${id}-username`}
+				type="email"
+				placeholder="Email"
+				autoComplete="username"
+				spellCheck={false}
+				value={username}
+				onChange={(e) => setUsername(e.target.value)}
+			/>
+			<label htmlFor={`${id}-password`} className="sr-only">
+				Password
+			</label>
+			<Input
+				id={`${id}-password`}
+				type="password"
+				placeholder="Password"
+				autoComplete="current-password"
+				value={password}
+				onChange={(e) => setPassword(e.target.value)}
+			/>
+			<p className="text-xs">
+				{tokenAuth.hint}{" "}
+				<a
+					href={tokenAuth.createUrl}
+					target="_blank"
+					rel="noreferrer"
+					className="inline-flex items-center gap-1 underline underline-offset-2"
+				>
+					Open {new URL(tokenAuth.createUrl).hostname}{" "}
+					<ExternalLink className="size-3" />
+				</a>
+			</p>
+			<p className="text-xs">
+				Your password is used once to sign in and is not stored. The app keeps
+				only the session it gets back, encrypted on this computer, and only
+				reads with it.
+			</p>
+			{connect.error && (
+				<p className="text-xs text-destructive">
+					{describeConnectError(connect.error)}
+				</p>
+			)}
+			<div className="flex gap-2">
+				<Button
+					type="submit"
+					size="sm"
+					disabled={connect.isPending || !username.trim() || !password}
+				>
+					{connect.isPending && <Loader2 className="animate-spin" />}
+					Sign in
 				</Button>
 				{onCancel && (
 					<Button type="button" size="sm" variant="ghost" onClick={onCancel}>

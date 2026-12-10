@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { themeInitScript } from "@dashboard/ui/appearance/theme-init";
 import tailwindcss from "@tailwindcss/vite";
@@ -42,6 +43,17 @@ function builtInOAuthClients(mode: string) {
 	return clients;
 }
 
+/** The app's version: what the installed app reports (src-tauri/tauri.conf.json). */
+function appVersion(): string {
+	const config = JSON.parse(
+		readFileSync(
+			new URL("./src-tauri/tauri.conf.json", import.meta.url),
+			"utf8",
+		),
+	) as { version?: string };
+	return config.version ?? "0.0.0";
+}
+
 export default defineConfig(({ mode }) => ({
 	resolve: { tsconfigPaths: true },
 	clearScreen: false,
@@ -55,6 +67,7 @@ export default defineConfig(({ mode }) => ({
 	envPrefix: ["VITE_", "TAURI_ENV_"],
 	define: {
 		__BUILT_IN_OAUTH_CLIENTS__: JSON.stringify(builtInOAuthClients(mode)),
+		__APP_VERSION__: JSON.stringify(appVersion()),
 	},
 	plugins: [devtools(), tailwindcss(), viteReact(), themeInit()],
 }));

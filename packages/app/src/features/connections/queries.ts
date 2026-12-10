@@ -8,6 +8,7 @@ import { integrationQueryKey, queryKeys } from "#/lib/query-keys";
 import {
 	cancelConnect,
 	connectIntegration,
+	connectIntegrationWithLogin,
 	connectIntegrationWithToken,
 	disconnectIntegration,
 	fetchIntegrationStatuses,
@@ -51,6 +52,20 @@ export function useConnectWithToken(integrationId: string) {
 	return useMutation({
 		mutationFn: (token: string) =>
 			connectIntegrationWithToken(integrationId, token),
+		onSuccess: () => refresh([integrationId]),
+	});
+}
+
+export function useConnectWithLogin(integrationId: string) {
+	const refresh = useRefreshIntegration();
+	return useMutation({
+		mutationFn: ({
+			username,
+			password,
+		}: {
+			username: string;
+			password: string;
+		}) => connectIntegrationWithLogin(integrationId, username, password),
 		onSuccess: () => refresh([integrationId]),
 	});
 }

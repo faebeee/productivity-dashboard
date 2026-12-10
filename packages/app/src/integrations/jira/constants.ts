@@ -12,9 +12,12 @@ export const SEARCH_PAGE_SIZE = 30;
 /** Default workflow statuses for "On Release" (editable in Preferences). */
 export const DEFAULT_RELEASE_STATUSES = ["On Release", "Bereit für Release"];
 
-/** JQL: issues in any of these statuses (quotes escaped). */
-export const releaseStatusFilter = (statuses: readonly string[]) =>
-	`status IN (${statuses.map((s) => `"${s.replace(/["\\]/g, "\\$&")}"`).join(", ")})`;
+/** JQL: issues in (or, with `not`, outside) any of these statuses (quotes escaped). */
+export const releaseStatusFilter = (
+	statuses: readonly string[],
+	{ not = false } = {},
+) =>
+	`status ${not ? "NOT IN" : "IN"} (${statuses.map((s) => `"${s.replace(/["\\]/g, "\\$&")}"`).join(", ")})`;
 
 /** Max projects whose versions are fetched (one API call each). */
 export const RELEASE_PROJECT_LIMIT = 10;
@@ -44,6 +47,20 @@ export const JIRA_DUE_ASSIGNED_JQL = `${JIRA_FILTERS.open} AND ${JIRA_SCOPE_CLAU
 
 /** Issues you reported that are open and still unassigned, oldest first. */
 export const JIRA_UNASSIGNED_REPORTED_JQL = `${JIRA_FILTERS.open} AND reporter = currentUser() AND assignee is EMPTY ORDER BY created ASC`;
+
+/**
+ * Issues assigned to me in an "in progress" status, not yet on release.
+ * Status category 4 is "In Progress" (key "indeterminate") on every Jira
+ * site, whatever its language or workflow names.
+ */
+export const inProgressJql = (releaseStatuses: readonly string[]) =>
+	buildJql(
+		"statusCategory = 4",
+		JIRA_SCOPE_CLAUSES.assigned,
+		releaseStatuses.length > 0
+			? releaseStatusFilter(releaseStatuses, { not: true })
+			: undefined,
+	);
 
 export function buildJql(...clauses: (string | undefined)[]): string {
 	return `${clauses.filter(Boolean).join(" AND ")} ORDER BY updated DESC`;

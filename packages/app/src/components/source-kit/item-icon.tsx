@@ -3,8 +3,10 @@ import { cn } from "@dashboard/ui/lib/utils";
 import {
 	Bug,
 	CalendarDays,
+	CalendarOff,
 	CalendarPlus,
 	CircleDot,
+	Clock,
 	GitCommitHorizontal,
 	GitPullRequest,
 	GitPullRequestArrow,
@@ -24,7 +26,9 @@ export type ItemKind =
 	| "invitation"
 	| "meeting"
 	| "release"
-	| "commit";
+	| "commit"
+	| "time"
+	| "absence";
 
 export const ITEM_KINDS: Record<
 	ItemKind,
@@ -42,6 +46,8 @@ export const ITEM_KINDS: Record<
 	meeting: { label: "Meeting", icon: Video },
 	release: { label: "Release", icon: Tag },
 	commit: { label: "Commit", icon: GitCommitHorizontal },
+	time: { label: "Time tracking", icon: Clock },
+	absence: { label: "Absence", icon: CalendarOff },
 };
 
 interface ItemIconProps {

@@ -7,7 +7,7 @@ import {
 } from "@dashboard/core/integration";
 import { MICROSOFT_OAUTH_CLIENT } from "@dashboard/platform/oauth/microsoft";
 import { eventsToAttention } from "../shared/calendar-attention";
-import { meetingActivity, meetingMetrics } from "../shared/calendar-insights";
+import { meetingActivity } from "../shared/calendar-insights";
 import { pendingRepliesToWaiting } from "../shared/calendar-waiting";
 import { createOutlookCalendarApi } from "./api/client";
 import { DEFAULT_CALENDAR, OUTLOOK_CALENDAR_ID } from "./constants";
@@ -19,7 +19,7 @@ export const CALENDARS_SETTING: ChoiceListSetting = {
 	key: "calendars",
 	label: "Calendars",
 	description:
-		"Events from these calendars appear in your agenda, Today, Urgent, Waiting and Insights.",
+		"Events from these calendars appear in your agenda, Today, Urgent, Waiting and the Daily review.",
 	type: "choice-list",
 	default: [DEFAULT_CALENDAR],
 	minSelected: 1,
@@ -74,18 +74,6 @@ export const outlookCalendarBackend: IntegrationBackend = {
 			await outlookCalendarService(ctx).between(from, to, 250),
 			from,
 			to,
-			OUTLOOK_CALENDAR_ID,
-		),
-
-	getMetrics: async (ctx, weeks, now) =>
-		meetingMetrics(
-			await outlookCalendarService(ctx).between(
-				weeks[0]?.start ?? now,
-				now,
-				1000, // one page: six weeks of meetings fit
-			),
-			weeks,
-			now,
 			OUTLOOK_CALENDAR_ID,
 		),
 

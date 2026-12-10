@@ -177,22 +177,6 @@ describe("outlook service", () => {
 		expect(url.searchParams.get("$orderby")).toBe("receivedDateTime desc");
 	});
 
-	it("reads exact weekly counts", async () => {
-		const fetch = fakeFetch({
-			"/v1.0/me/mailFolders/sentitems/messages": {
-				value: [message()],
-				"@odata.count": 42,
-			},
-		});
-		const count = await createOutlookService(
-			createOutlookApi("t", fetch),
-		).countBetween("sentitems", new Date(daysAgo(7)), NOW);
-		expect(count).toBe(42);
-		const url = new URL(String(fetch.mock.calls[0]?.[0]));
-		expect(url.searchParams.get("$count")).toBe("true");
-		expect(url.searchParams.get("$filter")).toContain("sentDateTime lt");
-	});
-
 	it("finds unanswered mail across sent items and conversations", async () => {
 		const fetch = fakeFetch({
 			"/v1.0/me/mailFolders/sentitems/messages": {

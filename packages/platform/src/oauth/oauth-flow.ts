@@ -165,6 +165,12 @@ export async function connectWithToken(input: {
 	if (!integration.tokenAuth) {
 		throw new ConnectError("unknown", "This integration signs in with OAuth.");
 	}
+	if (integration.tokenAuth.signIn === "password") {
+		throw new ConnectError(
+			"unknown",
+			"This integration signs in with email and password.",
+		);
+	}
 	if (!input.token.trim()) {
 		throw new ConnectError("not_configured", "Paste a token first.");
 	}
@@ -173,6 +179,41 @@ export async function connectWithToken(input: {
 		pending = await vault.stageToken({
 			integrationId: integration.id,
 			token: input.token,
+		});
+	} catch (cause) {
+		throw new ConnectError("exchange_failed", (cause as Error).message);
+	}
+	return adoptConnection({ ...input, pending });
+}
+
+/**
+ * Connects an integration that signs in with email and password
+ * (`tokenAuth.signIn: "password"`). The vault signs in and keeps only the
+ * token; the password is handed over once and never stored.
+ */
+export async function connectWithLogin(input: {
+	integration: IntegrationBackend;
+	username: string;
+	password: string;
+	connections: ConnectionRepository;
+	vault: TokenVault;
+}): Promise<AccountInfo> {
+	const { integration, vault } = input;
+	if (integration.tokenAuth?.signIn !== "password") {
+		throw new ConnectError(
+			"unknown",
+			"This integration doesn't sign in with email and password.",
+		);
+	}
+	if (!input.username.trim() || !input.password) {
+		throw new ConnectError("not_configured", "Enter your email and password.");
+	}
+	let pending: ExchangedConnection;
+	try {
+		pending = await vault.stageLogin({
+			integrationId: integration.id,
+			username: input.username.trim(),
+			password: input.password,
 		});
 	} catch (cause) {
 		throw new ConnectError("exchange_failed", (cause as Error).message);

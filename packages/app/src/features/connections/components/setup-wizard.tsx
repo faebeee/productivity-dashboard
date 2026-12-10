@@ -265,7 +265,9 @@ function TokenConnectStep({
 	return (
 		<div className="space-y-2 text-sm">
 			<p className="text-muted-foreground">
-				Paste the token from the previous step.
+				{tokenAuth.signIn === "password"
+					? `Sign in with your ${integration.name} account.`
+					: "Paste the token from the previous step."}
 			</p>
 			<TokenForm
 				integrationId={integration.id}

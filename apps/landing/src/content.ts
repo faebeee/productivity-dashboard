@@ -6,7 +6,6 @@ import {
 	Bell,
 	Bug,
 	CalendarDays,
-	ChartColumn,
 	Command,
 	Cpu,
 	GitPullRequest,
@@ -18,6 +17,7 @@ import {
 	type LucideIcon,
 	Mail,
 	MessageSquareText,
+	PanelTop,
 	Radio,
 	ShieldCheck,
 	SquareKanban,
@@ -117,9 +117,9 @@ export const FEATURES: Feature[] = [
 		body: "PRs nobody reviewed, mail nobody answered, invitations nobody accepted. Plus related items before your next meetings.",
 	},
 	{
-		icon: ChartColumn,
-		title: "Insights",
-		body: "Six weeks of trends: time in meetings, PRs merged and reviewed, cycle time, issues resolved, mail in and out.",
+		icon: PanelTop,
+		title: "Details in place",
+		body: "Open a pull request, commit, Jira issue, mail or meeting right in the app: reviews, checks, files, comments. The browser stays a click away.",
 	},
 	{
 		icon: Command,
@@ -147,10 +147,6 @@ export const AI_FEATURES: AiFeature[] = [
 	{
 		title: "Standup summary",
 		body: "Turns your daily review into a short update. Related commits become one point, ticket keys stay in.",
-	},
-	{
-		title: "Weekly report",
-		body: "A status update for your 1:1, with this week's numbers compared to the weeks before.",
 	},
 	{
 		title: "Triage",

@@ -1,6 +1,9 @@
 import { GitBranch } from "lucide-react";
+import { useItemClick } from "#/components/item-detail/item-detail-provider";
 import { formatRelative } from "#/lib/time";
 import type { CommitInfo } from "./commits";
+import { GITHUB_ID } from "./constants";
+import { commitDetailRef } from "./detail";
 
 /** Pure: commits grouped by repo + branch, busiest (then most recent) first. */
 export function groupCommits(commits: readonly CommitInfo[]) {
@@ -48,30 +51,42 @@ export function RecentCommits({ commits }: { commits: CommitInfo[] }) {
 					<ol className="mt-1 space-y-0.5">
 						{group.commits.map((commit) => (
 							<li key={commit.sha}>
-								<a
-									href={commit.url}
-									target="_blank"
-									rel="noreferrer"
-									className="flex items-center gap-2 rounded-md px-1 py-1 text-sm text-inherit no-underline hover:bg-accent/60"
-								>
-									<code className="shrink-0 text-xs text-muted-foreground">
-										{commit.shortSha}
-									</code>
-									<span className="min-w-0 flex-1 truncate">
-										{commit.message}
-									</span>
-									<time
-										dateTime={commit.at}
-										className="shrink-0 text-xs text-muted-foreground"
-									>
-										{formatRelative(commit.at)}
-									</time>
-								</a>
+								<CommitRow commit={commit} />
 							</li>
 						))}
 					</ol>
 				</section>
 			))}
 		</div>
+	);
+}
+
+/** Plain click: the commit's details; modifier click: GitHub. */
+function CommitRow({ commit }: { commit: CommitInfo }) {
+	const onClick = useItemClick({
+		source: GITHUB_ID,
+		title: commit.message,
+		url: commit.url,
+		detailRef: commitDetailRef(commit.repo, commit.sha),
+	});
+	return (
+		<a
+			href={commit.url}
+			target="_blank"
+			rel="noreferrer"
+			onClick={onClick}
+			className="flex items-center gap-2 rounded-md px-1 py-1 text-sm text-inherit no-underline hover:bg-accent/60"
+		>
+			<code className="shrink-0 text-xs text-muted-foreground">
+				{commit.shortSha}
+			</code>
+			<span className="min-w-0 flex-1 truncate">{commit.message}</span>
+			<time
+				dateTime={commit.at}
+				className="shrink-0 text-xs text-muted-foreground"
+			>
+				{formatRelative(commit.at)}
+			</time>
+		</a>
 	);
 }

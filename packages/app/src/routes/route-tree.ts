@@ -1,8 +1,7 @@
 import { rootRoute } from "./__root";
 import { appRoute } from "./app-overview";
 import { dashboardRoute } from "./dashboard";
-import { feedRoute } from "./feed";
-import { insightsRoute } from "./insights";
+import { homeRoute } from "./home";
 import { reviewRoute } from "./review";
 import { integrationsRoute } from "./settings/integrations";
 import { preferencesRouteTree } from "./settings/preferences";
@@ -16,14 +15,13 @@ import { waitingRoute } from "./waiting";
  * the very same tree without generating its own.
  */
 export const routeTree = rootRoute.addChildren([
+	homeRoute,
 	dashboardRoute,
 	todayRoute,
 	reviewRoute,
 	urgentRoute,
 	waitingRoute,
-	feedRoute,
 	streamRoute,
-	insightsRoute,
 	appRoute,
 	integrationsRoute,
 	preferencesRouteTree,

@@ -93,7 +93,7 @@ describe("gmail service", () => {
 
 	it("handles an empty inbox", async () => {
 		const fetch = fakeFetch({
-			"/gmail/v1/users/me/messages": { resultSizeEstimate: 0 },
+			"/gmail/v1/users/me/messages": {},
 		});
 		await expect(
 			createGmailService(createGmailApi("t", fetch)).unreadInbox(),

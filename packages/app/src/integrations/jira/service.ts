@@ -6,6 +6,7 @@ import { type JiraIssue, type JiraSite, jiraSiteSchema } from "./api/schemas";
 import {
 	buildJql,
 	DEFAULT_RELEASE_STATUSES,
+	inProgressJql,
 	JIRA_DUE_ASSIGNED_JQL,
 	JIRA_FILTERS,
 	JIRA_ID,
@@ -91,6 +92,9 @@ export function createJiraService(
 		/** One issue for the detail view. */
 		issueDetail: async (key: string) =>
 			toIssueDetail(await api.issue(site.cloudId, key), site.siteUrl),
+
+		/** Issues assigned to me that are in progress (not on release yet). */
+		inProgress: () => search(inProgressJql(releaseStatuses)),
 
 		/** Issues in a release status; "all" = everyone's. */
 		onRelease: (scope: WorkScope) =>

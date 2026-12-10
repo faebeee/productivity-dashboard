@@ -19,7 +19,6 @@ import {
 	INSIGHTS_PAGE_SIZE,
 	insightQueries,
 	prActivity,
-	prMetrics,
 } from "./insights";
 import { createGitHubOAuth, GITHUB_OAUTH_CLIENT } from "./oauth";
 import { createGitHubReleaseService } from "./releases";
@@ -137,20 +136,8 @@ export const githubBackend: IntegrationBackend = {
 		]);
 		return [
 			...prActivity({ merged, opened, reviewed }, from, to),
-			...commitActivity(commits),
+			...commitActivity(commits, from, to),
 		];
-	},
-
-	async getMetrics(ctx, weeks, now) {
-		const api = githubApi(ctx);
-		const from = weeks[0]?.start ?? now;
-		const search = async (q: string) =>
-			(await api.searchIssues(q, INSIGHTS_PAGE_SIZE)).items;
-		const [merged, reviewed] = await Promise.all([
-			search(insightQueries.merged(from, now)),
-			search(insightQueries.reviewed(from, now)),
-		]);
-		return prMetrics({ merged, reviewed }, weeks);
 	},
 
 	getWaitingItems: async (ctx, now) =>

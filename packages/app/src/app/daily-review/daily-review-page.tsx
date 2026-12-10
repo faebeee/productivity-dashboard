@@ -19,8 +19,8 @@ import { ItemIcon } from "#/components/source-kit/item-icon";
 import { useSources } from "#/components/source-kit/source-context";
 import { QueryState } from "#/components/widget-kit/query-state";
 import { SourceErrors } from "#/components/widget-kit/source-errors";
-import { insightQueries } from "#/features/insights/queries";
-import { ACTIVITY_ITEM_KIND } from "#/features/insights/summary";
+import { activityQueries } from "#/features/activity/queries";
+import { ACTIVITY_ITEM_KIND } from "#/features/activity/summary";
 import { todayQueries } from "#/features/today/queries";
 import { waitingQueries } from "#/features/waiting/queries";
 import { formatStandup, type StandupFormat } from "#/lib/standup";
@@ -56,7 +56,7 @@ const time = new Intl.DateTimeFormat(undefined, {
 /**
  * Daily review for standups: what you did since your last workday, what's
  * planned today, what blocks you, and a copy-ready standup text. Composes
- * the Insights, Today and Waiting features (hence it lives in `app/`).
+ * the Activity, Today and Waiting features (hence it lives in `app/`).
  */
 export function DailyReviewPage() {
 	const [range, setRange] = useState<SummaryRange>("since_last_workday");
@@ -72,7 +72,7 @@ export function DailyReviewPage() {
 	// Fixed per range so the query key stays stable while the page is open.
 	const period = useMemo(() => summaryRange(range, new Date()), [range]);
 
-	const activity = useQuery(insightQueries.activity(range));
+	const activity = useQuery(activityQueries.range(range));
 	const completed = useQuery(todayQueries.completedSince(period.from));
 	const todayList = useQuery(todayQueries.list());
 	const agenda = useQuery(todayQueries.agenda());

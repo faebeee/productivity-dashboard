@@ -32,6 +32,10 @@ export const attentionItemSchema = z.object({
 		"production_error",
 		"security_alert",
 		"meeting",
+		/** Time tracking: not clocked in on a workday, or still clocked in late. */
+		"time_tracking",
+		/** Someone's absence request waits for your approval. */
+		"absence_request",
 	]),
 	urgency: urgencySchema,
 	title: z.string(),

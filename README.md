@@ -1,6 +1,6 @@
 # Productivity Dashboard
 
-A personal, local-first **desktop app** that brings work from **GitHub**, **Jira Cloud**, **Gmail**, **Google Calendar**, **Outlook** (mail and calendar, Microsoft 365 or personal), **Sentry** and **Vercel** onto one customizable page, plus a unified **My Work** feed. Each source also has its own overview page in the sidebar, with headline numbers, breakdowns and full lists. The **Urgent** view (in the sidebar with a live count, also available as a widget) shows only what needs you soon:
+A personal, local-first **desktop app** that brings work from **GitHub**, **Jira Cloud**, **Gmail**, **Google Calendar**, **Outlook** (mail and calendar, Microsoft 365 or personal), **Sentry**, **Vercel** and **Crewmeister** (time tracking) onto one customizable page, plus a unified **My Work** widget. Each source also has its own overview page in the sidebar, with headline numbers, breakdowns and full lists. The **Urgent** view (in the sidebar with a live count, also available as a widget) shows only what needs you soon:
 
 | Source | Urgent when… |
 |---|---|
@@ -41,7 +41,7 @@ Contexts separate setups, such as **Private** and **Business**, while each provi
 Each context has its own:
 
 - **Dashboard layout**
-- **Integrations it uses:** turn a provider off (e.g. Sentry in Private) and it leaves the sidebar, the widget menu, Urgent, My Work, Waiting, Insights and the Daily review. Dashboard widgets of a provider that is turned off or not connected aren't shown. They stay in the layout and come back once it's connected and turned on (*Edit layout* says how many are hidden).
+- **Integrations it uses:** turn a provider off (e.g. Sentry in Private) and it leaves the sidebar, the widget menu, Urgent, Waiting, Today and the Daily review. Dashboard widgets of a provider that is turned off or not connected aren't shown. They stay in the layout and come back once it's connected and turned on (*Edit layout* says how many are hidden).
 - **Provider settings:** GitHub repositories, Jira release statuses, Google/Outlook calendars (Preferences → *integration*).
 - **Urgent & Waiting rules**
 - **Today list**, plus the Daily review notes and project filter.
@@ -60,13 +60,15 @@ A new context can copy the settings of an existing one. Your setup from before c
 
 ## Plan your day
 
-- **Today** (top of the sidebar) shows:
+- **Today** is where the app opens (the Dashboard is at `/dashboard`). It shows:
   - A briefing with headline tiles: meetings, free time left, what's due or overdue, and what's waiting on you.
   - Your day as a timeline: meetings interleaved with free blocks within your workday.
+  - **Working on:** Jira issues assigned to you in an *In Progress* status (any workflow, any language), most recently updated first. Issues in your release statuses are left out. Other sources can join through `getInProgressItems`.
   - **Your list:** pinned items and quick notes. Unfinished items carry over to the next day.
   - What needs you.
+  - **Done so far:** what you did since 00:00 (merged, opened and reviewed PRs, resolved and worked-on issues, commits bundled per branch, a count of sent mail). Meetings stay in the timeline, ticked-off items in your list.
 - **Default dashboard:** new users start with a predefined layout (Urgent, reviews and calendar on top; your PRs, Jira issues and Sentry errors below; mail, My Work and Dependabot at the bottom). *Edit layout → Reset layout* brings it back. The preset lives in `packages/app/src/app/catalog.ts` (`defaultDashboard`).
-- **Pin anything:** the calendar icon on any row (widgets, My Work, Urgent, source pages) adds it to Today.
+- **Pin anything:** the calendar icon on any row (widgets, Urgent, source pages) adds it to Today.
 - **Quick capture:** ⌃⌥Space (Ctrl+Alt+Space) works from anywhere, even with the app in the background. In ⌘K, type and choose *Add “…” to Today*.
 - **Done / Snooze** on urgent items: *Done* hides an item until it escalates. *Snooze* hides it for 1h, 3h, until tomorrow morning or next week. Cleared items leave the badge, the menu bar and notifications too; restore them under *Done & snoozed*.
 - **Morning briefing notification:** once per day, at the start of your workday.
@@ -109,8 +111,7 @@ Providers are pluggable: an adapter implements `LlmProviderDefinition` (`package
 
 They use the same provider and the same storage: a stored result is shown while its input is unchanged, a changed input shows the old result as outdated, and the model is only asked when you press the button.
 
-- **AI weekly report** (top of Insights): a status report for a 1:1 or a status mail, from last week's or this week's activity grouped by project plus your numbers (PRs merged, cycle time, reviews) compared with the weeks before. A finished week is written once.
-- **AI triage** (Urgent and My Work): a bar above the list offers to triage the items; each row then gets a one-line gist, a next step (Reply, Review, Fix, Decide, Delegate, Later, Ignore) and a reason on hover. Only title, sender, status and tags are sent, no mail bodies. Results are stored per item, so a later run sends only new or changed items (up to 40 per request). Meetings aren't triaged. Answers use each provider's structured-output mode (JSON Schema) and are validated; an invalid answer is retried once. Local models are slower here: a 12B model needs about a minute and a half for a handful of items.
+- **AI triage** (Urgent): a bar above the list offers to triage the items; each row then gets a one-line gist, a next step (Reply, Review, Fix, Decide, Delegate, Later, Ignore) and a reason on hover. Only title, sender, status and tags are sent, no mail bodies. Results are stored per item, so a later run sends only new or changed items (up to 40 per request). Meetings aren't triaged. Answers use each provider's structured-output mode (JSON Schema) and are validated; an invalid answer is retried once. Local models are slower here: a 12B model needs about a minute and a half for a handful of items.
 - **AI briefing** (Waiting → Meeting prep): for each meeting listed there (see Waiting), **Prepare** writes what it's probably about, what's open with these people and talking points, from the meeting and its related items, which are sent to the provider.
 
 ## Live
@@ -134,26 +135,9 @@ They use the same provider and the same storage: a stored result is shown while 
 
 **Meeting prep:** for your next 3 meetings with other people in the next 24 hours (all-day events skipped), it shows related items from the last 14 days (*Meeting prep looks back*, in Preferences → Rules): mail with the attendees (Gmail, Outlook), Jira issues with the ticket keys or distinctive title words of the meeting, and your GitHub PRs mentioning those keys. Integrations contribute through `getWaitingItems` and `getRelatedItems` (which gets the attendees, keys and keywords and uses what it can search by); defaults are in `DEFAULT_WAITING_RULES` (`packages/core/src/waiting.ts`) and can be changed in **Preferences → Rules**.
 
-## Insights
-
-**Insights** (sidebar) has two parts:
-
-- **Summary:** what you did *since your last workday* (Friday on Mondays), *this week* or *last week*. It covers commits you pushed to any repo and branch, merged, opened and reviewed PRs, resolved and worked-on Jira issues, meetings and sent mail. **Copy as Markdown** gives a paste-ready standup or weekly update.
-- **Trends:** six weeks of weekly charts:
-  - time in meetings
-  - PRs merged
-  - PR cycle time (median, open → merge)
-  - PRs reviewed
-  - Jira issues resolved
-  - emails received and sent
-
-  Each chart compares last week with the average of the weeks before. The current week is hatched ("so far"). A **Table** view shows every value. Values marked ≈ are estimates (Gmail's counts; reviews counted by the PR's last activity).
-
-Integrations contribute through `getActivity` and `getMetrics`.
-
 ## Calendars
 
-By default only your **primary** Google calendar (or your default Outlook calendar) is read. To add others (team calendars, calendars shared with you, subscriptions), go to **Preferences → Google Calendar** / **Outlook Calendar** or click **Choose calendars** on the Integrations page, then tick them. Selected calendars feed the agenda, Today, Urgent, Waiting, Insights and meeting prep. A meeting that appears on several calendars is shown once. Events on shared calendars that you aren't invited to never count as "yours" (e.g. for pending replies).
+By default only your **primary** Google calendar (or your default Outlook calendar) is read. To add others (team calendars, calendars shared with you, subscriptions), go to **Preferences → Google Calendar** / **Outlook Calendar** or click **Choose calendars** on the Integrations page, then tick them. Selected calendars feed the agenda, Today, Urgent, Waiting, the Daily review and meeting prep. A meeting that appears on several calendars is shown once. Events on shared calendars that you aren't invited to never count as "yours" (e.g. for pending replies).
 
 This uses a generic `choice-list` setting: an integration declares it in `settings` and serves the options through `loadSettingOptions`, and Preferences renders them as checkboxes.
 
@@ -169,6 +153,22 @@ The token goes straight to the token vault (`vault_stage_token`), which keeps it
 
 Vercel tokens can't be made read-only, but the vault only sends this one with `GET` requests to `/v2/user`, `/v2/teams`, `/v9/projects` and `/v6/deployments` on `api.vercel.com` (exact paths, so e.g. a project's environment variables stay out of reach).
 
+## Crewmeister time tracking
+
+**Today** starts with a line from Crewmeister: clocked in (since when), on a break, clocked out or not clocked in yet, today's hours against your target, and your overtime balance. It refreshes every minute. Two small dashboard widgets show the same at a glance: *Time tracking*, a counter of today's hours that ticks every second while you're clocked in, with progress toward your target, and *Overtime balance*, green when you're ahead and red when you're behind. The Crewmeister page adds this week's hours, your vacation days left (when Crewmeister reports them for your account) and your upcoming absences.
+
+**Urgent** reminds you:
+
+- **Not clocked in:** on a working day, 30 minutes after your workday starts (*Preferences → Workday*), until it ends. It doesn't show on public holidays, weekends or approved absences.
+- **Still clocked in:** an hour after your workday ends, or after 10 hours of work.
+- **Absence requests** from your team that wait for your approval (only approvers see them).
+
+Hours are counted from today's stamps: each one lasts until the next, breaks don't count, and the open stamp runs until now. Crewmeister's own total for the day wins when it's higher.
+
+**Connecting:** Crewmeister has no personal API tokens, so you sign in with your Crewmeister email and password on the Integrations page. The password goes to the token vault (`vault_stage_login`), which POSTs it once to Crewmeister's fixed sign-in endpoint (`api.crewmeister.com/api/v3/auth/user/`) and keeps only the session token it returns. The password is never stored or shown to the webview's code afterwards, and the form clears it either way. Crewmeister's tokens don't expire; if one stops working, use *Sign in again*. If you sign in to Crewmeister with single sign-on, set a password in your Crewmeister profile first. At sign-in the app reads your user id and crew id (needed by every time-tracking query) and keeps them with the connection.
+
+The vault only sends this token with `GET` requests to `api.crewmeister.com` under `/api/v3/timetracking/`, `/api/v3/absencemanager/` and `/api/v3/platform-app/users`. That keeps the sign-in endpoint, token management and everything else out of reach. The app never clocks in or out or changes anything.
+
 ## Dependabot alerts
 
 The GitHub page (and the *Dependabot alerts* widget) lists open Dependabot alerts across the repositories you can write to: the 50 most recently pushed, non-archived ones, cached for 10 minutes. It shows counts per severity, then the alerts sorted most severe and longest-open first, with package, advisory, CVE/GHSA id and the fixed version. Repos where Dependabot is off, or whose alerts you can't see, are counted as skipped. GitHub has no single "all my alerts" endpoint for users, so each repo is checked separately. Critical alerts also show up in **Urgent** (*today*); without repository access they are simply left out there.
@@ -177,7 +177,7 @@ GitHub scopes are hierarchical: the `repo` scope you already granted includes `s
 
 ## Commits
 
-Your pushed commits appear on the GitHub page ("Your commits", last 7 days, grouped by repo and branch), in Insights' Summary and in the Daily review. Standups condense them per branch: "5 commits to acme/web (feature/cart): Fix rounding".
+Your pushed commits appear on the GitHub page ("Your commits", last 7 days, grouped by repo and branch), on Today, in Live and in the Daily review. Activity counts a commit on the day it was written, so a merge or rebase doesn't bring older work back. Clicking one opens its details: message, author, changes, CI checks, files and the pull requests that contain it. Standups condense them per branch: "5 commits to acme/web (feature/cart): Fix rounding".
 
 They come from two sources, which together cover **every branch** of all repos you pushed to (feature branches, `test`, `main`…), private ones included: your GitHub activity events, and, because GitHub drops some of those, the push log (`/repos/{repo}/activity`, filtered to you) of up to 30 repositories: those you can access that were pushed to (by anyone) in the period, most recent first, plus the ones in your events. A push found in both is counted once. Since October 2025 those events no longer list commits, so each push is expanded with the compare API: up to the 100 most recent pushes, six requests at a time, cached for a day since commits never change. A new branch contributes all its commits that aren't on the default branch. Work that reached several branches (a feature branch merged into `test`, then `main`) is listed once, on the branch you pushed it to first. Commits of other people that arrive in your pushes (e.g. merging main) are left out. GitHub keeps events for 90 days (300 at most) and may list them up to a few hours late.
 
@@ -289,7 +289,7 @@ packages/                 Shared code, consumed as TypeScript source (no build s
                                     widget-kit/, overview-kit/, source-kit/, plus slots features
                                     fill without importing each other: item-actions/,
                                     item-insight/ (AI triage line), meeting-extras/ (AI briefing)
-    src/features/                   dashboard/, feed/, today/, waiting/, insights/, attention/,
+    src/features/                   dashboard/, feed/, today/, waiting/, activity/, attention/,
                                     releases/, connections/, preferences/, integration-overview/,
                                     stream/ (Live list, cleared entries),
                                     ai-summary/ (LLM calls, stored results, triage, settings)
@@ -297,7 +297,7 @@ packages/                 Shared code, consumed as TypeScript source (no build s
     src/lib/                        Small shared helpers (time, standup text, source collection)
     src/app/                        Composition: query client, widget catalog, app shell,
                                     command palette, external links, desktop sync, and pages
-                                    that combine features: daily-review/, weekly-report/,
+                                    that combine features: daily-review/, today/ (Done so far),
                                     triage/, meeting-prep/, stream/ (Live: feed + activity)
     src/routes/                     Code-based TanStack Router routes + route-tree.ts
     src/router.tsx                  createAppRouter(): the router the shell mounts
@@ -364,7 +364,7 @@ integrations/github/
   overview.tsx            the source's sidebar page (built from overview-kit)
   attention.ts            pure rules: what from this source is urgent
   waiting.ts              pure rules: what you're waiting on others for
-  insights.ts             activity + weekly metrics (Insights, Daily review)
+  insights.ts             activity: what you did in a period (Today, Live, Daily review)
   setup-guide.ts          steps of the Guided setup (creating the OAuth app)
   detail.ts, *-detail-view.tsx  optional in-app detail modal
   manifest.ts             name, icon, widgets, overview
@@ -381,7 +381,7 @@ The desktop app picks it up; nothing in `apps/` changes.
 
 A calendar or mail provider maps into `CalendarEvent` / `EmailDetail` (`packages/core/src/`) and reuses `integrations/shared/` plus `components/calendar` and `components/mail`, as Google and Outlook do. Providers whose integrations share one OAuth app put its config in `packages/platform/src/oauth/` (see `google.ts`, `microsoft.ts`).
 
-Connection handling, the OAuth flow, the credentials form, the feed, the dashboard and the sidebar pick it up through the registries. To give the source its own sidebar page, set `overview` in its manifest; it's served at `/apps/<id>`. To feed the Urgent view, implement `getAttentionItems` on its backend. To open its items in the detail modal instead of the browser, set `details` in its manifest and a `detailRef` on its items. Other optional backend hooks: `getWaitingItems` (Waiting), `getRelatedItems` (meeting prep), `getActivity` / `getMetrics` (Insights, Daily review), `getAgenda` (calendars) and `getReleases` (the combined Releases widget).
+Connection handling, the OAuth flow, the credentials form, the feed, the dashboard and the sidebar pick it up through the registries. To give the source its own sidebar page, set `overview` in its manifest; it's served at `/apps/<id>`. To feed the Urgent view, implement `getAttentionItems` on its backend. To open its items in the detail modal instead of the browser, set `details` in its manifest and a `detailRef` on its items. Other optional backend hooks: `getInProgressItems` (Today), `getWaitingItems` (Waiting), `getRelatedItems` (meeting prep), `getActivity` (Today, Live, Daily review), `getAgenda` (calendars) and `getReleases` (the combined Releases widget).
 
 **Detail modal:** clicking a PR, issue, error, email or calendar event (in any list, the Urgent view or ⌘K) opens it in the app. ⌘/Ctrl/Shift/middle-click still opens the browser. Untrusted HTML (email bodies, Jira descriptions and comments) renders in a sandboxed iframe: no scripts, forms or navigation, plus a strict CSP. Remote images in email stay hidden until you click *Show images*, so senders can't track opens. See `packages/app/src/components/item-detail/`.
 

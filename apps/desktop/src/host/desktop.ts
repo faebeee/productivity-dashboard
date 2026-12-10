@@ -89,8 +89,9 @@ export function createTauriDesktopShell({
 							]
 						: []),
 					{ item: "Separator" as const },
+					{ text: "Open Today", action: () => void openPage("/today") },
 					{ text: "Open Urgent", action: () => void openPage("/urgent") },
-					{ text: "Open Dashboard", action: () => void openPage("/") },
+					{ text: "Open Dashboard", action: () => void openPage("/dashboard") },
 					{ item: "Separator" as const },
 					{ text: "Quit", action: () => void invoke("quit_app") },
 				],

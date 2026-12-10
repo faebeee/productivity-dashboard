@@ -7,7 +7,7 @@ import {
 } from "@dashboard/core/integration";
 import { GOOGLE_OAUTH_CLIENT } from "@dashboard/platform/oauth/google";
 import { eventsToAttention } from "../shared/calendar-attention";
-import { meetingActivity, meetingMetrics } from "../shared/calendar-insights";
+import { meetingActivity } from "../shared/calendar-insights";
 import { pendingRepliesToWaiting } from "../shared/calendar-waiting";
 import { createGoogleCalendarApi } from "./api/client";
 import { GOOGLE_CALENDAR_ID } from "./constants";
@@ -19,7 +19,7 @@ export const CALENDARS_SETTING: ChoiceListSetting = {
 	key: "calendars",
 	label: "Calendars",
 	description:
-		"Events from these calendars appear in your agenda, Today, Urgent, Waiting and Insights.",
+		"Events from these calendars appear in your agenda, Today, Urgent, Waiting and the Daily review.",
 	type: "choice-list",
 	default: ["primary"],
 	minSelected: 1,
@@ -72,18 +72,6 @@ export const googleCalendarBackend: IntegrationBackend = {
 			await googleCalendarService(ctx).between(from, to, 250),
 			from,
 			to,
-			GOOGLE_CALENDAR_ID,
-		),
-
-	getMetrics: async (ctx, weeks, now) =>
-		meetingMetrics(
-			await googleCalendarService(ctx).between(
-				weeks[0]?.start ?? now,
-				now,
-				2500, // Google's maximum: six weeks of meetings fit
-			),
-			weeks,
-			now,
 			GOOGLE_CALENDAR_ID,
 		),
 

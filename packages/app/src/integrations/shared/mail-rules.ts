@@ -26,7 +26,7 @@ export function importantMailToAttention(
 	}));
 }
 
-/** Pure: messages you sent → activity (Insights, standup). */
+/** Pure: messages you sent → activity (Daily review, standup). */
 export function sentActivity(sent: readonly WorkItem[]): ActivityItem[] {
 	return sent.map((mail) => ({
 		id: `${mail.id}:sent`,

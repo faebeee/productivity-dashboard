@@ -6,6 +6,7 @@ import type { ConnectionRepository } from "../repositories/connection-repository
 import {
 	type BrowserAuthorizer,
 	connectIntegration,
+	connectWithLogin,
 	connectWithToken,
 } from "./oauth-flow";
 
@@ -273,5 +274,111 @@ describe("connectWithToken", () => {
 			connectWithToken({ integration: oauth, token: "t", connections, vault }),
 		).rejects.toThrow(/signs in with OAuth/);
 		expect(vault.stageToken).not.toHaveBeenCalled();
+	});
+});
+
+describe("connectWithLogin", () => {
+	function loginSetup(
+		describe = async () => ({ label: "ada", meta: { userId: 1 } }),
+	) {
+		const vault = {
+			stageToken: vi.fn(),
+			stageLogin: vi.fn(async () => ({
+				connection: "crewmeister#pending",
+				scopes: [],
+				expiresAt: null,
+			})),
+			commit: vi.fn(async () => {}),
+			discard: vi.fn(async () => {}),
+		} as unknown as TokenVault;
+		const integration = {
+			id: "crewmeister",
+			tokenAuth: {
+				signIn: "password",
+				label: "Account",
+				createUrl: "https://x",
+				hint: "h",
+			},
+			describeAccount: vi.fn(describe),
+		} as unknown as IntegrationBackend;
+		const connections = { save: vi.fn() } as unknown as ConnectionRepository;
+		return { vault, integration, connections };
+	}
+
+	it("signs in through the vault, reads the account, then commits", async () => {
+		const { vault, integration, connections } = loginSetup();
+		await expect(
+			connectWithLogin({
+				integration,
+				username: " ada@example.com ",
+				password: "secret",
+				connections,
+				vault,
+			}),
+		).resolves.toMatchObject({ label: "ada" });
+		expect(vault.stageLogin).toHaveBeenCalledWith({
+			integrationId: "crewmeister",
+			username: "ada@example.com",
+			password: "secret",
+		});
+		expect(vault.commit).toHaveBeenCalledWith("crewmeister");
+		expect(connections.save).toHaveBeenCalledWith(
+			expect.objectContaining({
+				integrationId: "crewmeister",
+				meta: { userId: 1 },
+			}),
+		);
+		// The password goes nowhere but the vault.
+		expect(
+			JSON.stringify(vi.mocked(connections.save).mock.calls),
+		).not.toContain("secret");
+	});
+
+	it("reports a refused sign-in and keeps nothing", async () => {
+		const { vault, integration, connections } = loginSetup();
+		vi.mocked(vault.stageLogin).mockRejectedValueOnce(
+			new Error("The email or password was not accepted."),
+		);
+		await expect(
+			connectWithLogin({
+				integration,
+				username: "a",
+				password: "b",
+				connections,
+				vault,
+			}),
+		).rejects.toMatchObject({ code: "exchange_failed" });
+		expect(vault.commit).not.toHaveBeenCalled();
+		expect(connections.save).not.toHaveBeenCalled();
+	});
+
+	it("needs both fields, and only for password integrations", async () => {
+		const { vault, integration, connections } = loginSetup();
+		await expect(
+			connectWithLogin({
+				integration,
+				username: "a",
+				password: "",
+				connections,
+				vault,
+			}),
+		).rejects.toMatchObject({ code: "not_configured" });
+		await expect(
+			connectWithToken({ integration, token: "t", connections, vault }),
+		).rejects.toThrow(/email and password/);
+		const token = {
+			id: "vercel",
+			tokenAuth: { label: "Token", createUrl: "https://x", hint: "h" },
+		} as unknown as IntegrationBackend;
+		await expect(
+			connectWithLogin({
+				integration: token,
+				username: "a",
+				password: "b",
+				connections,
+				vault,
+			}),
+		).rejects.toThrow(/doesn't sign in with email/);
+		expect(vault.stageLogin).not.toHaveBeenCalled();
 	});
 });

@@ -2,6 +2,7 @@ import type { TokenAuth } from "@dashboard/core/integration";
 import type { OAuthClientCredentials } from "@dashboard/core/oauth";
 import {
 	ConnectError,
+	connectWithLogin,
 	connectWithToken,
 	connectIntegration as runOAuthFlow,
 } from "@dashboard/platform/oauth/oauth-flow";
@@ -137,6 +138,32 @@ export async function connectIntegrationWithToken(
 	await connectWithToken({
 		integration,
 		token,
+		connections: services.connections,
+		vault: services.tokenVault,
+	});
+	await services.httpCache.clear(integrationId);
+	syncStatus.reset(integrationId);
+}
+
+/**
+ * Connects an integration that signs in with email and password
+ * (`tokenAuth.signIn: "password"`). Only the token the vault gets back is
+ * kept. Rejects with a `ConnectError`.
+ */
+export async function connectIntegrationWithLogin(
+	integrationId: string,
+	username: string,
+	password: string,
+): Promise<void> {
+	const integration = getIntegrationBackend(integrationId);
+	if (!integration) {
+		throw new ConnectError("unknown", `Unknown integration "${integrationId}"`);
+	}
+	const services = await getServices();
+	await connectWithLogin({
+		integration,
+		username,
+		password,
 		connections: services.connections,
 		vault: services.tokenVault,
 	});

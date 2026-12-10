@@ -50,14 +50,12 @@ export function createOutlookApi(connection: string, fetch?: FetchFn) {
 			to,
 			filter,
 			top = MESSAGE_PAGE_SIZE,
-			count = false,
 		}: {
 			dateField?: "receivedDateTime" | "sentDateTime";
 			from?: Date;
 			to?: Date;
 			filter?: string;
 			top?: number;
-			count?: boolean;
 		} = {},
 	) =>
 		http.get(
@@ -74,7 +72,6 @@ export function createOutlookApi(connection: string, fetch?: FetchFn) {
 				$orderby: `${dateField} desc`,
 				$select: MESSAGE_LIST_FIELDS,
 				$top: top,
-				$count: count ? "true" : undefined,
 			},
 		);
 

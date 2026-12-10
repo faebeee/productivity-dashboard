@@ -47,22 +47,6 @@ export function createOutlookService(
 				await api.list("sentitems", { dateField: "sentDateTime", from, to }),
 			),
 
-		/** Exact count of a folder's messages in [from, to). */
-		async countBetween(
-			folder: "inbox" | "sentitems",
-			from: Date,
-			to: Date,
-		): Promise<number> {
-			const list = await api.list(folder, {
-				dateField: folder === "inbox" ? "receivedDateTime" : "sentDateTime",
-				from,
-				to,
-				top: 1,
-				count: true,
-			});
-			return list["@odata.count"] ?? list.value.length;
-		},
-
 		/** Recent mail with any of these people (meeting prep). */
 		async withPeople(people: readonly string[], since: Date) {
 			// No usable address: no search (an empty one would match all mail).

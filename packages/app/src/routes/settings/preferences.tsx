@@ -112,7 +112,7 @@ const aiRoute = createRoute({
 	component: () => (
 		<Page
 			title="AI"
-			description="The language model behind the AI summary, weekly report, triage and meeting briefings."
+			description="The language model behind the AI summary, triage and meeting briefings."
 		>
 			<LlmSettings />
 		</Page>

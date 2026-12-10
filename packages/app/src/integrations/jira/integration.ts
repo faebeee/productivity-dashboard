@@ -9,12 +9,7 @@ import { recentReleaseQuery } from "@dashboard/core/release";
 import { createJiraApi } from "./api/client";
 import { issuesToAttention, overdueReleasesToAttention } from "./attention";
 import { DEFAULT_RELEASE_STATUSES, JIRA_ID } from "./constants";
-import {
-	INSIGHTS_PAGE_SIZE,
-	insightJql,
-	issueActivity,
-	issueMetrics,
-} from "./insights";
+import { INSIGHTS_PAGE_SIZE, insightJql, issueActivity } from "./insights";
 import { ATLASSIAN_OAUTH_CLIENT, createJiraOAuth } from "./oauth";
 import { createJiraReleaseService } from "./releases";
 import { createJiraService, readJiraSite, resolveJiraSite } from "./service";
@@ -57,6 +52,8 @@ export const jiraBackend: IntegrationBackend = {
 
 	getFeedItems: (ctx) => jiraService(ctx).myIssues("assigned"),
 
+	getInProgressItems: (ctx) => jiraService(ctx).inProgress(),
+
 	getRelatedItems: (ctx, { keys, keywords, since }) =>
 		jiraService(ctx).related(keys, keywords, since),
 
@@ -86,16 +83,6 @@ export const jiraBackend: IntegrationBackend = {
 			search(insightJql.workedOn(from, to)).catch(() => []),
 		]);
 		return issueActivity({ resolved, workedOn }, site.siteUrl, from, to);
-	},
-
-	async getMetrics(ctx, weeks, now) {
-		const site = readJiraSite(ctx.meta);
-		const resolved = await createJiraApi(ctx.connection).searchIssues(
-			site.cloudId,
-			insightJql.resolved(weeks[0]?.start ?? now, now),
-			INSIGHTS_PAGE_SIZE,
-		);
-		return issueMetrics(resolved.issues, weeks);
 	},
 
 	async getWaitingItems(ctx, now) {

@@ -4,6 +4,7 @@ import { setHost } from "@dashboard/platform/host";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { dismissBootScreenWhenReady } from "./boot-screen";
 import { createTauriHost } from "./host/host";
 import "./styles.css";
 
@@ -19,6 +20,8 @@ installExternalLinkHandler((url) => host.openExternal(url));
 document.documentElement.dataset.platform = /Mac/.test(navigator.userAgent)
 	? "macos"
 	: "other";
+
+dismissBootScreenWhenReady(router);
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Missing #root element");

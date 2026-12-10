@@ -1,5 +1,4 @@
 import type { AttentionItem } from "@dashboard/core/attention";
-import type { WorkItem } from "@dashboard/core/work-item";
 import { preferences } from "@dashboard/platform/preferences";
 import { Button } from "@dashboard/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
@@ -38,21 +37,6 @@ export function attentionToTriage(item: AttentionItem): TriageItem | null {
 		// make every result look new.
 		label: item.urgency,
 		version: item.at,
-	};
-}
-
-/** Pure: a My Work item for triage. */
-export function workItemToTriage(item: WorkItem): TriageItem {
-	return {
-		id: item.id,
-		source: item.source,
-		kind: item.kind,
-		title: item.title,
-		context: item.context,
-		status: item.status,
-		tags: item.tags,
-		from: item.actor?.name,
-		version: item.updatedAt,
 	};
 }
 

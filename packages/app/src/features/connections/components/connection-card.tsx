@@ -168,7 +168,9 @@ export function ConnectionCard({
 						size="sm"
 						onClick={() => setReplacingToken(true)}
 					>
-						Replace token
+						{tokenAuth.signIn === "password"
+							? "Sign in again"
+							: "Replace token"}
 					</Button>
 				)}
 				{client &&

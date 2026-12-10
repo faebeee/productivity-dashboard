@@ -1,18 +1,11 @@
-import {
-	type ActivityItem,
-	countPerWeek,
-	daysBetween,
-	type MetricSeries,
-	medianPerWeek,
-	type WeekRange,
-} from "@dashboard/core/insights";
+import type { ActivityItem } from "@dashboard/core/insights";
 import type { GitHubSearchItem } from "./api/schemas";
 import type { CommitInfo } from "./commits";
 import { GITHUB_ID } from "./constants";
-import { prDetailRef } from "./detail";
+import { commitDetailRef, prDetailRef } from "./detail";
 import { repoFullName } from "./mapper";
 
-/** Search results per page for insights (GitHub's maximum). */
+/** Results per activity search (GitHub's maximum). */
 export const INSIGHTS_PAGE_SIZE = 100;
 
 /** "2026-01-05", widened by a day: search qualifiers use UTC days. */
@@ -77,73 +70,29 @@ export function prActivity(
 	];
 }
 
-/** Pure: commits → activity ("repo (branch)" as context, for grouping). */
-export function commitActivity(commits: readonly CommitInfo[]): ActivityItem[] {
-	return commits.map((c) => ({
-		id: `${GITHUB_ID}:commit:${c.sha}`,
-		source: GITHUB_ID,
-		kind: "commit",
-		title: c.message,
-		url: c.url,
-		at: c.at,
-		context: `${c.repo} (${c.branch})`,
-		project: c.repo,
-	}));
-}
-
-/** Pure: weekly PR metrics. */
-export function prMetrics(
-	found: {
-		merged: readonly GitHubSearchItem[];
-		reviewed: readonly GitHubSearchItem[];
-	},
-	weeks: readonly WeekRange[],
-): MetricSeries[] {
-	const merged = found.merged.flatMap((pr) => {
-		const mergedAt = pr.pull_request?.merged_at;
-		return mergedAt ? [{ pr, mergedAt: new Date(mergedAt) }] : [];
-	});
-	return [
-		{
-			id: "github.prs-merged",
+/**
+ * Pure: commits authored in [from, to) → activity ("repo (branch)" as
+ * context, for grouping). Commits are found by when they were pushed, so
+ * a merge or a rebase in the period also brings older work along: that
+ * isn't what you did in the period, and is left out.
+ */
+export function commitActivity(
+	commits: readonly CommitInfo[],
+	from: Date,
+	to: Date,
+): ActivityItem[] {
+	return commits
+		.filter((c) => within(c.at, from, to))
+		.map((c) => ({
+			id: `${GITHUB_ID}:commit:${c.sha}`,
 			source: GITHUB_ID,
-			label: "PRs merged",
-			unit: "count",
-			description: "Your pull requests merged each week.",
-			values: countPerWeek(
-				merged.map((m) => m.mergedAt),
-				weeks,
-			),
-		},
-		{
-			id: "github.cycle-time",
-			source: GITHUB_ID,
-			label: "PR cycle time",
-			unit: "days",
-			description:
-				"Median days from opening to merge, for PRs merged that week.",
-			values: medianPerWeek(
-				merged
-					.filter((m) => m.pr.created_at)
-					.map((m) => ({
-						at: m.mergedAt,
-						value: daysBetween(new Date(m.pr.created_at ?? ""), m.mergedAt),
-					})),
-				weeks,
-			),
-		},
-		{
-			id: "github.prs-reviewed",
-			source: GITHUB_ID,
-			label: "PRs reviewed",
-			unit: "count",
-			description:
-				"Others' PRs you reviewed, counted in the week of their last activity.",
-			approximate: true,
-			values: countPerWeek(
-				found.reviewed.map((pr) => new Date(pr.updated_at)),
-				weeks,
-			),
-		},
-	];
+			kind: "commit",
+			title: c.message,
+			description: c.body,
+			url: c.url,
+			at: c.at,
+			context: `${c.repo} (${c.branch})`,
+			detailRef: commitDetailRef(c.repo, c.sha),
+			project: c.repo,
+		}));
 }

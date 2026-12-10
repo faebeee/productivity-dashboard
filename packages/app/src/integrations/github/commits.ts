@@ -14,6 +14,8 @@ export interface CommitInfo {
 	shortSha: string;
 	/** First line of the message. */
 	message: string;
+	/** The rest of the message, without trailers (Co-authored-by…). */
+	body?: string;
 	repo: string;
 	branch: string;
 	/** ISO: when it was authored (or pushed, when unknown). */
@@ -71,6 +73,25 @@ function mapWithLimit<T, R>(
 }
 
 const firstLine = (message: string) => message.split("\n")[0]?.trim() ?? "";
+
+/**
+ * Git trailers that are only metadata (who signed, reviewed, co-authored).
+ * Others ("Refs: ABC-123", "Fixes: #12") say what the work was about: kept.
+ */
+const METADATA_TRAILER = /^\s*(?:[\w-]+-by|Change-Id|Cc):\s/i;
+
+/** Pure: a commit message's description, without its subject line and metadata trailers. */
+export function messageBody(message: string): string | undefined {
+	const body = message
+		.replace(/\r\n/g, "\n")
+		.split("\n")
+		.slice(1)
+		.filter((line) => !METADATA_TRAILER.test(line))
+		.join("\n")
+		.trim();
+	return body || undefined;
+}
+
 const isZeroSha = (sha: string) => /^0+$/.test(sha);
 
 /** Pure: branch pushes since `since`, newest first (tags are skipped). */
@@ -182,6 +203,7 @@ const toCommit = (
 	sha,
 	shortSha: sha.slice(0, 7),
 	message: firstLine(message),
+	body: messageBody(message),
 	repo: push.repo,
 	branch: push.branch,
 	at: new Date(at).toISOString(),

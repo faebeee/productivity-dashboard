@@ -8,12 +8,10 @@ import { Command } from "cmdk";
 import {
 	Bell,
 	CalendarPlus,
-	ChartColumn,
 	History,
 	Hourglass,
 	Layers,
 	LayoutDashboard,
-	ListTodo,
 	Moon,
 	Palette,
 	PlugZap,
@@ -74,9 +72,7 @@ const PAGES: {
 	{ to: "/review", label: "Daily review (standup)", icon: History },
 	{ to: "/urgent", label: "Urgent", icon: Siren },
 	{ to: "/waiting", label: "Waiting", icon: Hourglass },
-	{ to: "/", label: "Dashboard", icon: LayoutDashboard },
-	{ to: "/feed", label: "My Work", icon: ListTodo },
-	{ to: "/insights", label: "Insights", icon: ChartColumn },
+	{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 	...integrationManifests
 		.filter((m) => m.overview)
 		.map((m) => ({ to: `/apps/${m.id}`, label: m.name, icon: m.icon })),

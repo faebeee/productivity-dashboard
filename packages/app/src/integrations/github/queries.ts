@@ -5,6 +5,7 @@ import { integrationQueryKey } from "#/lib/query-keys";
 import { GITHUB_ID } from "./constants";
 import {
 	fetchDependabotAlerts,
+	fetchGitHubCommit,
 	fetchGitHubCommits,
 	fetchGitHubMyPullRequests,
 	fetchGitHubPullRequest,
@@ -48,6 +49,12 @@ export const githubQueries = {
 		queryOptions({
 			queryKey: [...key, "pull", ref],
 			queryFn: async () => unwrap(await fetchGitHubPullRequest(ref)),
+		}),
+
+	commit: (ref: string) =>
+		queryOptions({
+			queryKey: [...key, "commit", ref],
+			queryFn: async () => unwrap(await fetchGitHubCommit(ref)),
 		}),
 
 	/** Releases in your active repos (upcoming + recently shipped). */

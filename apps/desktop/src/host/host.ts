@@ -33,6 +33,7 @@ export function createTauriHost({ navigate }: TauriHostOptions): Host {
 	return {
 		fetch: withoutOrigin(tauriFetch),
 		builtInOAuthClients: __BUILT_IN_OAUTH_CLIENTS__,
+		appVersion: __APP_VERSION__,
 
 		async openDatabase() {
 			return createPluginSqlDriver(await Database.load(DATABASE_URL));
@@ -102,6 +103,19 @@ function createTauriTokenVault(): TokenVault {
 				scopes: string[];
 				expiresAt: number | null;
 			}>("vault_stage_token", { integration: integrationId, token });
+			return { ...info, expiresAt: date(info.expiresAt) };
+		},
+
+		async stageLogin({ integrationId, username, password }) {
+			const info = await call<{
+				connection: string;
+				scopes: string[];
+				expiresAt: number | null;
+			}>("vault_stage_login", {
+				integration: integrationId,
+				username,
+				password,
+			});
 			return { ...info, expiresAt: date(info.expiresAt) };
 		},
 

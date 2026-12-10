@@ -1,6 +1,8 @@
 import type {
 	GitHubCheckRuns,
 	GitHubCombinedStatus,
+	GitHubCommitDetail,
+	GitHubCommitPullList,
 	GitHubPull,
 	GitHubPullFileList,
 	GitHubReviewList,
@@ -15,6 +17,17 @@ export function parsePrDetailRef(
 ): { repo: string; number: number } | null {
 	const match = /^([^/#\s]+\/[^/#\s]+)#(\d+)$/.exec(ref);
 	return match ? { repo: match[1] ?? "", number: Number(match[2]) } : null;
+}
+
+/** detailRef of a commit: "owner/repo@sha". */
+export const commitDetailRef = (repoFullName: string, sha: string) =>
+	`${repoFullName}@${sha}`;
+
+export function parseCommitDetailRef(
+	ref: string,
+): { repo: string; sha: string } | null {
+	const match = /^([^/@\s]+\/[^/@\s]+)@([0-9a-f]{7,40})$/i.exec(ref);
+	return match ? { repo: match[1] ?? "", sha: match[2] ?? "" } : null;
 }
 
 export type ReviewVerdict =
@@ -47,7 +60,7 @@ export interface PullRequestDetail {
 		verdict: ReviewVerdict;
 		at?: string;
 	}[];
-	checks: { name: string; state: CheckState; url?: string }[];
+	checks: Check[];
 	files: {
 		path: string;
 		status: string;
@@ -82,6 +95,31 @@ function statusState(state: string): CheckState {
 	if (state === "success") return "success";
 	if (state === "pending") return "pending";
 	return "failure"; // failure, error
+}
+
+export interface Check {
+	name: string;
+	state: CheckState;
+	url?: string;
+}
+
+/** Pure: check runs and classic statuses → one list. */
+function toChecks(
+	checkRuns: GitHubCheckRuns,
+	statuses: GitHubCombinedStatus,
+): Check[] {
+	return [
+		...checkRuns.check_runs.map((run) => ({
+			name: run.name,
+			state: checkState(run.status, run.conclusion),
+			url: run.html_url ?? undefined,
+		})),
+		...statuses.statuses.map((s) => ({
+			name: s.context,
+			state: statusState(s.state),
+			url: s.target_url ?? undefined,
+		})),
+	];
 }
 
 /**
@@ -154,23 +192,108 @@ export function toPullRequestDetail(input: {
 		changedFiles: pull.changed_files,
 		labels: pull.labels.map((l) => l.name),
 		reviewers: [...reviewers.values()],
-		checks: [
-			...input.checkRuns.check_runs.map((run) => ({
-				name: run.name,
-				state: checkState(run.status, run.conclusion),
-				url: run.html_url ?? undefined,
-			})),
-			...input.statuses.statuses.map((s) => ({
-				name: s.context,
-				state: statusState(s.state),
-				url: s.target_url ?? undefined,
-			})),
-		],
+		checks: toChecks(input.checkRuns, input.statuses),
 		files: input.files.map((f) => ({
 			path: f.filename,
 			status: f.status,
 			additions: f.additions,
 			deletions: f.deletions,
+		})),
+	};
+}
+
+export interface CommitDetail {
+	repo: string;
+	sha: string;
+	shortSha: string;
+	url: string;
+	/** First line of the message. */
+	title: string;
+	/** The rest of the message, if any. */
+	body?: string;
+	author: { name: string; avatarUrl?: string } | null;
+	authoredAt?: string;
+	/** Only when someone else committed it (a rebase, a merge in the UI). */
+	committer?: { name: string; avatarUrl?: string; at?: string };
+	isMerge: boolean;
+	additions: number;
+	deletions: number;
+	files: PullRequestDetail["files"];
+	checks: Check[];
+	pullRequests: {
+		number: number;
+		title: string;
+		url: string;
+		state: PullRequestDetail["state"];
+		detailRef: string;
+	}[];
+}
+
+const person = (
+	user: { login: string; avatar_url?: string } | null | undefined,
+	name: string | undefined,
+) =>
+	user
+		? { name: user.login, avatarUrl: user.avatar_url }
+		: name
+			? { name }
+			: null;
+
+/** Pure: GitHub's commit, its PRs and CI → detail view model. */
+export function toCommitDetail(input: {
+	repo: string;
+	commit: GitHubCommitDetail;
+	pulls: GitHubCommitPullList;
+	checkRuns: GitHubCheckRuns;
+	statuses: GitHubCombinedStatus;
+}): CommitDetail {
+	const { commit } = input;
+	const [title = "", ...rest] = commit.commit.message.split("\n");
+	const body = rest.join("\n").trim();
+	const author = person(commit.author, commit.commit.author?.name);
+	const committer = person(commit.committer, commit.commit.committer?.name);
+	const otherCommitter =
+		committer &&
+		committer.name !== author?.name &&
+		// GitHub commits merges and web edits as "web-flow"/"GitHub".
+		!/^(web-flow|GitHub)$/.test(committer.name);
+	const files = commit.files.map((f) => ({
+		path: f.filename,
+		status: f.status,
+		additions: f.additions,
+		deletions: f.deletions,
+	}));
+	return {
+		repo: input.repo,
+		sha: commit.sha,
+		shortSha: commit.sha.slice(0, 7),
+		url: commit.html_url,
+		title: title.trim(),
+		body: body || undefined,
+		author,
+		authoredAt: commit.commit.author?.date,
+		committer: otherCommitter
+			? { ...committer, at: commit.commit.committer?.date }
+			: undefined,
+		isMerge: commit.parents.length > 1,
+		additions:
+			commit.stats?.additions ?? files.reduce((n, f) => n + f.additions, 0),
+		deletions:
+			commit.stats?.deletions ?? files.reduce((n, f) => n + f.deletions, 0),
+		files,
+		checks: toChecks(input.checkRuns, input.statuses),
+		pullRequests: input.pulls.map((pr) => ({
+			number: pr.number,
+			title: pr.title,
+			url: pr.html_url,
+			state: pr.merged_at
+				? "merged"
+				: pr.state === "closed"
+					? "closed"
+					: pr.draft
+						? "draft"
+						: "open",
+			detailRef: prDetailRef(input.repo, pr.number),
 		})),
 	};
 }

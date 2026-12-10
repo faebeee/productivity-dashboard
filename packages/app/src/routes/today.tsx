@@ -1,10 +1,16 @@
 import { createRoute } from "@tanstack/react-router";
-import { ListChecks, Siren } from "lucide-react";
+import { CheckCheck, Hammer, ListChecks, Siren } from "lucide-react";
 import type { ReactNode } from "react";
 import { PageHeader } from "#/app/shell/app-shell";
+import { DoneTodayList } from "#/app/today/done-today-list";
 import { AttentionView } from "#/features/attention/components/attention-view";
 import { useAttention } from "#/features/attention/queries";
 import { BriefingView } from "#/features/today/components/briefing-view";
+import { ClockStatusStrip } from "#/features/today/components/clock-status";
+import {
+	InProgressList,
+	useHasInProgressSources,
+} from "#/features/today/components/in-progress-list";
 import { TodayList } from "#/features/today/components/today-list";
 import { rootRoute } from "./__root";
 
@@ -28,6 +34,7 @@ function greeting(hour: number) {
 
 function TodayRoute() {
 	const attention = useAttention();
+	const hasInProgress = useHasInProgressSources();
 	const now = new Date();
 	return (
 		<>
@@ -35,12 +42,23 @@ function TodayRoute() {
 				title={greeting(now.getHours())}
 				description={`${dateFormat.format(now)} · your day at a glance`}
 			/>
+			<div className="mb-4 empty:hidden">
+				<ClockStatusStrip />
+			</div>
 			<BriefingView urgent={attention.data?.items}>
+				{hasInProgress && (
+					<Card title="Working on" icon={Hammer}>
+						<InProgressList />
+					</Card>
+				)}
 				<Card title="Your list" icon={ListChecks}>
 					<TodayList />
 				</Card>
 				<Card title="Needs you" icon={Siren}>
 					<AttentionView compact />
+				</Card>
+				<Card title="Done so far" icon={CheckCheck}>
+					<DoneTodayList />
 				</Card>
 			</BriefingView>
 		</>
@@ -57,7 +75,10 @@ function Card({
 	children: ReactNode;
 }) {
 	return (
-		<section className="rounded-xl border bg-card shadow-xs" aria-label={title}>
+		<section
+			className="min-w-0 rounded-xl border bg-card shadow-xs"
+			aria-label={title}
+		>
 			<header className="flex items-center gap-2 border-b px-4 py-2.5">
 				<Icon className="size-4 text-muted-foreground" />
 				<h2 className="text-sm font-semibold">{title}</h2>
