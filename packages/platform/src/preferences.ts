@@ -25,6 +25,18 @@ const preferencesSchema = z.object({
 	workdayEnd: timeOfDay.default("18:00"),
 	/** One notification at the start of the workday summarising it. */
 	morningBriefing: z.boolean().default(true),
+	/** A reminder at the end of the workday to wrap it up. */
+	eveningWrapUp: z.boolean().catch(true),
+	/**
+	 * Digest: what changed in your tools that isn't urgent, as one
+	 * notification at these times ("HH:MM", local, sorted).
+	 */
+	digest: z
+		.object({
+			enabled: z.boolean().catch(true),
+			times: z.array(timeOfDay).max(6).catch(["12:00", "16:00"]),
+		})
+		.catch({ enabled: true, times: ["12:00", "16:00"] }),
 	/** System-wide quick capture shortcut (QUICK_CAPTURE_SHORTCUT). */
 	quickCaptureShortcut: z.boolean().default(true),
 	/** AI summary: the chosen LLM provider (null = off) and a model per provider. */

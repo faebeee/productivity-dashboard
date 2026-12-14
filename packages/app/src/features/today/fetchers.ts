@@ -17,6 +17,7 @@ import {
 import { getServices } from "@dashboard/platform/services";
 import { integrationBackends } from "#/integrations/runtime-registry";
 import { type Collected, collectFromSources } from "#/lib/collect-sources";
+import { parseCapture } from "./capture";
 
 const startOfToday = () => {
 	const d = new Date();
@@ -41,6 +42,25 @@ export async function addToToday(item: NewTodayItem): Promise<TodayItem> {
 
 export async function setTodayDone(id: string, done: boolean): Promise<void> {
 	await (await getServices()).today.setDone(id, done);
+}
+
+/** A quick capture: a note, time-boxed when it ends in "@14:00 45m". */
+export async function captureToToday(text: string): Promise<TodayItem> {
+	const { title, box } = parseCapture(text, new Date());
+	const item = await addToToday({ kind: "note", title });
+	if (!box) return item;
+	await scheduleTodayItem(item.id, box);
+	return { ...item, scheduledAt: box.at, scheduledMinutes: box.minutes };
+}
+
+/** Plans an item into a time slot today (null clears it). */
+export async function scheduleTodayItem(
+	id: string,
+	box: { at: Date; minutes: number } | null,
+): Promise<void> {
+	if (box && (box.minutes <= 0 || Number.isNaN(box.at.getTime())))
+		throw new Error("Pick a time and a length.");
+	await (await getServices()).today.schedule(id, box);
 }
 
 export async function removeFromToday(id: string): Promise<void> {
@@ -99,7 +119,7 @@ export async function fetchClockStatus(): Promise<FromSources<ClockStatus>> {
 	return { items, errors, sourceCount: sources.length };
 }
 
-/** Today's events from every connected calendar, in start order. */
+/** One day's events from every connected calendar, in start order. */
 export async function fetchAgenda(
 	day: Date,
 ): Promise<Collected<CalendarEvent>> {
@@ -107,7 +127,14 @@ export async function fetchAgenda(
 	from.setHours(0, 0, 0, 0);
 	const to = new Date(from);
 	to.setDate(to.getDate() + 1);
+	return fetchAgendaBetween(from, to);
+}
 
+/** Events in [from, to) from every connected calendar, in start order. */
+export async function fetchAgendaBetween(
+	from: Date,
+	to: Date,
+): Promise<Collected<CalendarEvent>> {
 	const connected = await activeIntegrationIds();
 	const sources = integrationBackends.flatMap((backend) => {
 		const getAgenda = backend.getAgenda;

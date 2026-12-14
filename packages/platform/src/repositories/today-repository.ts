@@ -17,6 +17,11 @@ export interface TodayRepository {
 	/** Each context has its own list. */
 	add(contextId: string, item: NewTodayItem): Promise<TodayItem>;
 	setDone(id: string, done: boolean): Promise<void>;
+	/** Sets the time box (null clears it). */
+	schedule(
+		id: string,
+		box: { at: Date; minutes: number } | null,
+	): Promise<void>;
 	delete(id: string): Promise<void>;
 }
 
@@ -36,6 +41,8 @@ export function createDrizzleTodayRepository(db: AppDatabase): TodayRepository {
 						project: row.project ?? undefined,
 					}
 				: undefined,
+		scheduledAt: row.scheduledAt ?? null,
+		scheduledMinutes: row.scheduledMinutes ?? null,
 		done: row.done,
 		doneAt: row.doneAt,
 		createdAt: row.createdAt,
@@ -100,6 +107,8 @@ export function createDrizzleTodayRepository(db: AppDatabase): TodayRepository {
 						kind,
 						title: existing.title,
 						ref,
+						scheduledAt: existing.scheduledAt ?? null,
+						scheduledMinutes: existing.scheduledMinutes ?? null,
 						done: false,
 						doneAt: null,
 						createdAt: existing.createdAt,
@@ -111,6 +120,8 @@ export function createDrizzleTodayRepository(db: AppDatabase): TodayRepository {
 				kind,
 				title: title.trim(),
 				ref,
+				scheduledAt: null,
+				scheduledMinutes: null,
 				done: false,
 				doneAt: null,
 				createdAt: new Date(),
@@ -140,6 +151,17 @@ export function createDrizzleTodayRepository(db: AppDatabase): TodayRepository {
 			await db
 				.update(todayItems)
 				.set({ done, doneAt: done ? new Date() : null })
+				.where(eq(todayItems.id, id))
+				.run();
+		},
+
+		async schedule(id, box) {
+			await db
+				.update(todayItems)
+				.set({
+					scheduledAt: box?.at ?? null,
+					scheduledMinutes: box?.minutes ?? null,
+				})
 				.where(eq(todayItems.id, id))
 				.run();
 		},

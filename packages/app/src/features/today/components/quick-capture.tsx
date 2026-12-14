@@ -15,7 +15,7 @@ import {
 	useContext,
 	useState,
 } from "react";
-import { useAddToToday } from "../queries";
+import { useCaptureToToday } from "../queries";
 
 const QuickCaptureContext = createContext<() => void>(() => {});
 
@@ -39,11 +39,11 @@ export function QuickCaptureProvider({ children }: { children: ReactNode }) {
 
 function CaptureForm({ onDone }: { onDone: () => void }) {
 	const [title, setTitle] = useState("");
-	const add = useAddToToday();
+	const add = useCaptureToToday();
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		if (!title.trim()) return;
-		add.mutate({ kind: "note", title }, { onSuccess: onDone });
+		add.mutate(title, { onSuccess: onDone });
 	};
 	return (
 		<form onSubmit={submit} className="space-y-3">
@@ -62,7 +62,7 @@ function CaptureForm({ onDone }: { onDone: () => void }) {
 				id="quick-capture"
 				autoFocus
 				autoComplete="off"
-				placeholder="What do you need to do?"
+				placeholder="What do you need to do? Add @14:00 45m to plan it"
 				value={title}
 				onChange={(e) => setTitle(e.target.value)}
 			/>

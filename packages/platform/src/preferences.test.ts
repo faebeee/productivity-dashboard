@@ -27,6 +27,24 @@ describe("parsePreferences", () => {
 		});
 	});
 
+	it("fills in wrap-up and digest defaults, and repairs bad digest times", () => {
+		const defaults = parsePreferences({});
+		expect(defaults.eveningWrapUp).toBe(true);
+		expect(defaults.digest).toEqual({
+			enabled: true,
+			times: ["12:00", "16:00"],
+		});
+		const stored = parsePreferences({
+			eveningWrapUp: false,
+			digest: { enabled: false, times: ["9:5"] },
+		});
+		expect(stored.eveningWrapUp).toBe(false);
+		expect(stored.digest).toEqual({
+			enabled: false,
+			times: ["12:00", "16:00"],
+		});
+	});
+
 	it("falls back to the first context when the active one is gone", () => {
 		const prefs = parsePreferences({
 			contexts: [{ id: "work", name: "Work" }],

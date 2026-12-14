@@ -62,9 +62,11 @@ A new context can copy the settings of an existing one. Your setup from before c
 
 - **Today** is where the app opens (the Dashboard is at `/dashboard`). It shows:
   - A briefing with headline tiles: meetings, free time left, what's due or overdue, and what's waiting on you.
-  - Your day as a timeline: meetings interleaved with free blocks within your workday.
+  - Your day as a timeline: meetings and your time boxes interleaved with free blocks within your workday. Free time left doesn't count planned time.
+  - **Up next:** what to do now, by rules: a meeting on now or about to start, the time box planned for now, anything else urgent *right now*, something quick (a review, a reply, an invitation) when your next meeting is less than 30 minutes away, then what's urgent today, what you're working on, your list, and what's urgent *when you can*. **Ask AI** sends the same material (meetings left, time boxes, urgent items, your list, work in progress; the time rounded to the half hour) to your AI provider for a reasoned pick. The rules live in `packages/app/src/app/next-up/next-up.ts`.
   - **Working on:** Jira issues assigned to you in an *In Progress* status (any workflow, any language), most recently updated first. Issues in your release statuses are left out. Other sources can join through `getInProgressItems`.
   - **Your list:** pinned items and quick notes. Unfinished items carry over to the next day.
+  - **Time boxes:** the clock icon on a list item plans it into one of today's free blocks (30 minutes to 2 hours, starting on a quarter hour), or from now. Planned items move to the top of your list and into the timeline, and a notification says when one starts. A time box only counts on its day: carried-over items come without it. Typing `@14:00`, `@9`, `@14:00 45m` or `@13 for 1h30` at the end of a note (in the list, quick capture or ⌘K) plans it too; without a length it's 30 minutes.
   - What needs you.
   - **Done so far:** what you did since 00:00 (merged, opened and reviewed PRs, resolved and worked-on issues, commits bundled per branch, a count of sent mail). Meetings stay in the timeline, ticked-off items in your list.
 - **Default dashboard:** new users start with a predefined layout (Urgent, reviews and calendar on top; your PRs, Jira issues and Sentry errors below; mail, My Work and Dependabot at the bottom). *Edit layout → Reset layout* brings it back. The preset lives in `packages/app/src/app/catalog.ts` (`defaultDashboard`).
@@ -72,7 +74,8 @@ A new context can copy the settings of an existing one. Your setup from before c
 - **Quick capture:** ⌃⌥Space (Ctrl+Alt+Space) works from anywhere, even with the app in the background. In ⌘K, type and choose *Add “…” to Today*.
 - **Done / Snooze** on urgent items: *Done* hides an item until it escalates. *Snooze* hides it for 1h, 3h, until tomorrow morning or next week. Cleared items leave the badge, the menu bar and notifications too; restore them under *Done & snoozed*.
 - **Morning briefing notification:** once per day, at the start of your workday.
-- Workday hours, the briefing and the shortcut are set in **Preferences**.
+- **Wrap up your day** (`/wrap-up`, offered on Today from 30 minutes before your workday ends): what you got done, what's still open (tick it off or drop it; the rest carries over), tomorrow's meetings, a box for tomorrow's first thing, and your clock status. A notification reminds you once when the workday ends (not when you've already wrapped up, and not more than 3 hours later). *Finish wrap-up* silences it for the day.
+- Workday hours, the briefing, the wrap-up reminder and the shortcut are set in **Preferences**.
 
 ## Daily review
 
@@ -113,6 +116,28 @@ They use the same provider and the same storage: a stored result is shown while 
 
 - **AI triage** (Urgent): a bar above the list offers to triage the items; each row then gets a one-line gist, a next step (Reply, Review, Fix, Decide, Delegate, Later, Ignore) and a reason on hover. Only title, sender, status and tags are sent, no mail bodies. Results are stored per item, so a later run sends only new or changed items (up to 40 per request). Meetings aren't triaged. Answers use each provider's structured-output mode (JSON Schema) and are validated; an invalid answer is retried once. Local models are slower here: a 12B model needs about a minute and a half for a handful of items.
 - **AI briefing** (Waiting → Meeting prep): for each meeting listed there (see Waiting), **Prepare** writes what it's probably about, what's open with these people and talking points, from the meeting and its related items, which are sent to the provider.
+
+## Weekly review
+
+**Weekly review** (sidebar, `/review/week`) covers this week or last week, Monday to Sunday:
+
+- **Numbers:** PRs merged, reviews, issues resolved, commits, time in meetings, and focus time (workday blocks of an hour or more without meetings, Monday to Friday, only up to now).
+- **Highlights:** what you did, grouped like the standup's *Done*.
+- **Output per day** as a small chart, and your **projects**, busiest first.
+- **Report:** copy as Markdown, Slack or plain text, with highlights, numbers, and (this week) what's still open and your blockers.
+- **AI weekly summary:** with an AI provider, a short status report (highlights, by project, next, blockers) from the same material.
+
+## Trends
+
+**Trends** (sidebar, `/trends`) compares your weeks: PRs merged, reviews, issues resolved, commits, meeting time, focus time, Today items done and emails sent, over the last 4, 8 or 12 weeks. Each card shows last week against the average of the weeks before (neutral arrows: more meetings or mail isn't better or worse by itself), with a column per week. The running week is drawn dashed and left out of the comparison. *Table* shows every number.
+
+Everything is computed on your computer from the same data as the Daily review: one activity request per source for the whole period and the calendars' events (only events know their length). Search results are one page of 100 per kind and source; when one fills up, the page says that counts may be low. GitHub keeps commit events for 90 days (300 events at most). The numbers are in `packages/app/src/app/trends/period-stats.ts`.
+
+## Digest
+
+**Digest** (sidebar, `/digest`) collects what changed in your tools that isn't urgent: My Work items (mail, ticket and PR updates, review requests, errors) updated since you last marked it read, minus everything Urgent shows. Without a mark it covers the last 24 hours. Items are grouped by source; *Mark all as read* starts over.
+
+A notification sums it up at fixed times (12:00 and 16:00 by default; up to four, in **Preferences → General**): "Digest: 7 updates that can wait", with a count per kind. A time is skipped when the app was closed for more than 2 hours after it, and nothing is sent when nothing is new. Urgent items keep notifying on their own.
 
 ## Live
 
@@ -214,7 +239,7 @@ Themes are token overrides in `packages/ui/src/themes.css` (`:root[data-theme="�
 - **Background:** closing the window keeps the app running, so the count and notifications stay live. Click the Dock or menu-bar icon to bring the window back; quit with ⌘Q or from the menu bar. Launching the app a second time focuses the running one.
 - **Notifications** when something becomes urgent: once per item, and again if it escalates (e.g. a meeting moving to "starts in 10 min"). More than 3 at once arrive as one summary. Toggle them in **Preferences**.
 - **Open at login**: toggle in **Preferences**.
-- **⌘K / Ctrl+K** searches pages, urgent items, My Work and releases.
+- **⌘K / Ctrl+K** searches pages, urgent items, My Work, Waiting and releases, and runs actions: add a note to Today (time-boxed with `@14:00 45m`), *Up next* suggestions, *Join* the meeting that's on or starts within 15 minutes, snooze everything urgent (or one source) for an hour or until tomorrow, follow up on the oldest thing you're waiting for, and, while you type, tick off items on your list.
 - The window remembers its size and position. On macOS, content runs under a transparent title bar.
 
 Code: native parts are in `apps/desktop/src-tauri/src/desktop.rs`, the `Host.desktop` port in `packages/platform/src/host.ts`, and its Tauri adapter in `apps/desktop/src/host/desktop.ts`. `packages/app/src/app/desktop/desktop-sync.tsx` mirrors the urgent items to the menu bar, badge and notifications, and the notify rule lives in `packages/app/src/features/attention/alerts.ts`.
@@ -297,8 +322,10 @@ packages/                 Shared code, consumed as TypeScript source (no build s
     src/lib/                        Small shared helpers (time, standup text, source collection)
     src/app/                        Composition: query client, widget catalog, app shell,
                                     command palette, external links, desktop sync, and pages
-                                    that combine features: daily-review/, today/ (Done so far),
-                                    triage/, meeting-prep/, stream/ (Live: feed + activity)
+                                    that combine features: daily-review/, weekly-review/,
+                                    trends/, digest/, wrap-up/, next-up/ (Up next),
+                                    today/ (Done so far), triage/, meeting-prep/,
+                                    stream/ (Live: feed + activity)
     src/routes/                     Code-based TanStack Router routes + route-tree.ts
     src/router.tsx                  createAppRouter(): the router the shell mounts
 apps/

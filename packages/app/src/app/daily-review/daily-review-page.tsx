@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useItemClick } from "#/components/item-detail/item-detail-provider";
+import { Segmented } from "#/components/segmented/segmented";
 import { ItemIcon } from "#/components/source-kit/item-icon";
 import { useSources } from "#/components/source-kit/source-context";
 import { QueryState } from "#/components/widget-kit/query-state";
@@ -354,43 +355,6 @@ function SectionLines({ lines, empty }: { lines: string[]; empty: string }) {
 				<li key={i}>{line}</li>
 			))}
 		</ul>
-	);
-}
-
-function Segmented<T extends string>({
-	label,
-	options,
-	value,
-	onChange,
-}: {
-	label: string;
-	options: { value: T; label: string }[];
-	value: T;
-	onChange: (value: T) => void;
-}) {
-	return (
-		<fieldset
-			className="inline-flex rounded-lg border bg-muted/40 p-0.5"
-			aria-label={label}
-		>
-			{options.map((option) => (
-				<Button
-					key={option.value}
-					size="sm"
-					variant={value === option.value ? "secondary" : "ghost"}
-					aria-pressed={value === option.value}
-					className={cn(
-						"h-7",
-						value === option.value
-							? "bg-background shadow-xs"
-							: "text-muted-foreground",
-					)}
-					onClick={() => onChange(option.value)}
-				>
-					{option.label}
-				</Button>
-			))}
-		</fieldset>
 	);
 }
 

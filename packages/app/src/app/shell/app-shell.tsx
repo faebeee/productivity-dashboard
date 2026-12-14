@@ -1,8 +1,10 @@
 import { getHost } from "@dashboard/platform/host";
 import { Link } from "@tanstack/react-router";
 import {
+	CalendarRange,
 	History,
 	Hourglass,
+	Inbox,
 	LayoutDashboard,
 	PlugZap,
 	Radio,
@@ -10,6 +12,7 @@ import {
 	Settings2,
 	Siren,
 	Sun,
+	TrendingUp,
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { ContextSwitcher } from "#/features/contexts/components/context-switcher";
@@ -24,9 +27,12 @@ const MAIN_NAV = [
 	{ to: "/live", label: "Live", icon: Radio },
 	{ to: "/today", label: "Today", icon: Sun },
 	{ to: "/review", label: "Daily review", icon: History },
+	{ to: "/review/week", label: "Weekly review", icon: CalendarRange },
 	{ to: "/urgent", label: "Urgent", icon: Siren, badge: UrgentCount },
 	{ to: "/waiting", label: "Waiting", icon: Hourglass },
+	{ to: "/digest", label: "Digest", icon: Inbox },
 	{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+	{ to: "/trends", label: "Trends", icon: TrendingUp },
 ] as const;
 
 /** One entry per integration that ships an overview page. */
@@ -146,8 +152,11 @@ function NavLink({
 		| "/dashboard"
 		| "/today"
 		| "/review"
+		| "/review/week"
+		| "/trends"
 		| "/urgent"
 		| "/waiting"
+		| "/digest"
 		| "/live"
 		| "/settings/integrations"
 		| "/settings/preferences";
@@ -157,7 +166,13 @@ function NavLink({
 	badge?: ComponentType;
 }) {
 	return (
-		<Link to={to} className={LINK_CLASS} title={label}>
+		<Link
+			to={to}
+			className={LINK_CLASS}
+			title={label}
+			// "/review" must not light up on "/review/week".
+			activeOptions={{ exact: to === "/review" }}
+		>
 			<Icon className="size-4" />
 			<span className="hidden sm:inline">{label}</span>
 			{Badge && <Badge />}

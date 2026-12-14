@@ -83,6 +83,24 @@ export function useDismissItem() {
 	});
 }
 
+/** Snoozes (or, with `until` null, clears) several items at once (⌘K). */
+export function useDismissMany() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async ({
+			items,
+			until,
+		}: {
+			items: readonly AttentionItem[];
+			until: Date | null;
+		}) => {
+			for (const item of items) await dismissItem(item, until);
+		},
+		onSettled: () =>
+			queryClient.invalidateQueries({ queryKey: queryKeys.dismissals }),
+	});
+}
+
 export function useRestoreItem() {
 	const queryClient = useQueryClient();
 	return useMutation({

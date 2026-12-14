@@ -1,5 +1,6 @@
 import type { AttentionItem } from "@dashboard/core/attention";
 import type { CalendarEvent } from "@dashboard/core/calendar-event";
+import type { TimeBox } from "@dashboard/core/today";
 import { formatDuration } from "#/lib/time";
 import { freeBlocks, meetingMinutes, type TimeBlock } from "./free-time";
 
@@ -8,8 +9,11 @@ export interface Briefing {
 	meetingMinutes: number;
 	/** Next timed meeting that hasn't started yet. */
 	nextMeeting: CalendarEvent | undefined;
+	/** Free blocks left, not counting your time boxes. */
 	free: TimeBlock[];
 	freeMinutes: number;
+	/** Minutes of time boxes still ahead today. */
+	plannedMinutes: number;
 	/** Overdue or due-today issues. */
 	due: AttentionItem[];
 	/** Review requests and unanswered invitations. */
@@ -23,15 +27,19 @@ export interface Workday {
 	end: Date;
 }
 
-/** Pure: what your day looks like, from the agenda and the urgent items. */
+/**
+ * Pure: what your day looks like, from the agenda, the urgent items and the
+ * time boxes of your Today list (planned time isn't free).
+ */
 export function buildBriefing(
 	agenda: readonly CalendarEvent[],
 	urgent: readonly AttentionItem[],
 	workday: Workday,
 	now: Date,
+	planned: readonly TimeBox[] = [],
 ): Briefing {
 	const meetings = agenda.filter((e) => !e.allDay);
-	const free = freeBlocks(agenda, workday, now);
+	const free = freeBlocks(agenda, workday, now, 30, planned);
 	const dayBounds = {
 		start: new Date(new Date(now).setHours(0, 0, 0, 0)),
 		end: new Date(new Date(now).setHours(23, 59, 59, 999)),
@@ -42,6 +50,16 @@ export function buildBriefing(
 		nextMeeting: meetings.find((e) => Date.parse(e.start) > now.getTime()),
 		free,
 		freeMinutes: free.reduce((sum, b) => sum + b.minutes, 0),
+		plannedMinutes: planned.reduce(
+			(sum, b) =>
+				sum +
+				Math.max(
+					0,
+					(b.end.getTime() - Math.max(b.start.getTime(), now.getTime())) /
+						60_000,
+				),
+			0,
+		),
 		due: urgent.filter(
 			(i) => i.reason === "overdue" || i.reason === "due_today",
 		),

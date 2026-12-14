@@ -121,6 +121,22 @@ describe("today repository", () => {
 		]);
 	});
 
+	it("sets and clears a time box", async () => {
+		const repo = createDrizzleTodayRepository(db);
+		const item = await repo.add(CTX, { kind: "note", title: "Write docs" });
+		expect(item.scheduledAt).toBeNull();
+		const at = new Date(2026, 0, 7, 14, 0);
+		await repo.schedule(item.id, { at, minutes: 45 });
+		const [scheduled] = await repo.list([CTX], startOfToday);
+		expect(scheduled?.scheduledAt?.getTime()).toBe(at.getTime());
+		expect(scheduled?.scheduledMinutes).toBe(45);
+
+		await repo.schedule(item.id, null);
+		const [cleared] = await repo.list([CTX], startOfToday);
+		expect(cleared?.scheduledAt).toBeNull();
+		expect(cleared?.scheduledMinutes).toBeNull();
+	});
+
 	it("keeps a separate list per context", async () => {
 		const repo = createDrizzleTodayRepository(db);
 		await repo.add(CTX, { kind: "note", title: "private" });

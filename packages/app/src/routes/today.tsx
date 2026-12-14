@@ -1,6 +1,7 @@
 import { createRoute } from "@tanstack/react-router";
 import { CheckCheck, Hammer, ListChecks, Siren } from "lucide-react";
 import type { ReactNode } from "react";
+import { NextUpCard } from "#/app/next-up/next-up-card";
 import { PageHeader } from "#/app/shell/app-shell";
 import { DoneTodayList } from "#/app/today/done-today-list";
 import { AttentionView } from "#/features/attention/components/attention-view";
@@ -12,6 +13,7 @@ import {
 	useHasInProgressSources,
 } from "#/features/today/components/in-progress-list";
 import { TodayList } from "#/features/today/components/today-list";
+import { WrapUpBanner } from "#/features/today/components/wrap-up-banner";
 import { rootRoute } from "./__root";
 
 export const todayRoute = createRoute({
@@ -42,10 +44,12 @@ function TodayRoute() {
 				title={greeting(now.getHours())}
 				description={`${dateFormat.format(now)} · your day at a glance`}
 			/>
-			<div className="mb-4 empty:hidden">
+			<div className="mb-4 space-y-3 empty:hidden">
+				<WrapUpBanner />
 				<ClockStatusStrip />
 			</div>
 			<BriefingView urgent={attention.data?.items}>
+				<NextUpCard />
 				{hasInProgress && (
 					<Card title="Working on" icon={Hammer}>
 						<InProgressList />

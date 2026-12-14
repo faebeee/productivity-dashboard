@@ -9,13 +9,15 @@ export interface TimeBlock {
 /**
  * Pure: gaps of at least `minMinutes` between timed events inside
  * `window` (your workday), counting only from `now` onwards. All-day events
- * don't block time; overlapping meetings are merged.
+ * don't block time; overlapping meetings are merged. `alsoBusy` blocks time
+ * too (time boxes of your Today list).
  */
 export function freeBlocks(
 	events: readonly CalendarEvent[],
 	window: { start: Date; end: Date },
 	now: Date,
 	minMinutes = 30,
+	alsoBusy: readonly { start: Date; end: Date }[] = [],
 ): TimeBlock[] {
 	const from = Math.max(window.start.getTime(), now.getTime());
 	const to = window.end.getTime();
@@ -24,6 +26,7 @@ export function freeBlocks(
 	const busy = events
 		.filter((e) => !e.allDay)
 		.map((e) => [Date.parse(e.start), Date.parse(e.end)] as const)
+		.concat(alsoBusy.map((b) => [b.start.getTime(), b.end.getTime()] as const))
 		.filter(([s, e]) => e > from && s < to)
 		.map(([s, e]) => [Math.max(s, from), Math.min(e, to)] as const)
 		.sort((a, b) => a[0] - b[0]);

@@ -39,6 +39,8 @@ const todayItem = (
 	ref: url
 		? { source: "github", itemKind: "pull_request", itemId: title, url }
 		: undefined,
+	scheduledAt: null,
+	scheduledMinutes: null,
 	done: doneAt !== null,
 	doneAt,
 	createdAt: at(13, 8),

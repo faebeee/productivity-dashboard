@@ -17,6 +17,7 @@ import {
 } from "#/features/today/briefing";
 import { todayQueries } from "#/features/today/queries";
 import { localDayKey } from "#/lib/time";
+import { PlanningNotifications } from "./planning-notifications";
 
 /** Persisted so restarting the app doesn't repeat notifications. */
 const SEEN_KEY = "attention.notified";
@@ -104,7 +105,7 @@ export function DesktopSync() {
 		}
 	}, [data, sources, notifications]);
 
-	return null;
+	return <PlanningNotifications />;
 }
 
 function loadSeen(): Set<string> | null {

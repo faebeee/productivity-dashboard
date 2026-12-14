@@ -71,6 +71,9 @@ export const todayItems = sqliteTable("today_items", {
 	project: text("project"),
 	/** The context (Preferences → Contexts) whose list it is on. */
 	contextId: text("context_id").notNull().default("default"),
+	/** Time box: when you plan to work on it (today only) and for how long. */
+	scheduledAt: integer("scheduled_at", { mode: "timestamp_ms" }),
+	scheduledMinutes: integer("scheduled_minutes"),
 	done: integer("done", { mode: "boolean" }).notNull().default(false),
 	doneAt: integer("done_at", { mode: "timestamp_ms" }),
 	createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

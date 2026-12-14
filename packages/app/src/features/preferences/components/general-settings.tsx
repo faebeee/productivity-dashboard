@@ -135,6 +135,34 @@ export function GeneralSettings() {
 				)}
 			/>
 			<Row
+				title="End-of-day wrap-up"
+				description="When your workday ends: a reminder to finish or drop open items and look at tomorrow (Wrap up, also offered on Today). Needs notifications for the reminder."
+				control={(id) => (
+					<Switch
+						id={id}
+						checked={prefs.eveningWrapUp}
+						onCheckedChange={(enabled) =>
+							preferences.set("eveningWrapUp", enabled)
+						}
+					/>
+				)}
+			/>
+			<Row
+				title="Digest"
+				description="What changed in your tools that isn't urgent (mail, ticket and PR updates), as one notification at these times instead of interruptions. Read it under Digest. Needs notifications."
+				control={(id) => (
+					<Switch
+						id={id}
+						checked={prefs.digest.enabled}
+						onCheckedChange={(enabled) =>
+							preferences.set("digest", { ...prefs.digest, enabled })
+						}
+					/>
+				)}
+			>
+				{prefs.digest.enabled && <DigestTimes times={prefs.digest.times} />}
+			</Row>
+			<Row
 				title="Quick capture shortcut"
 				description={
 					capabilities.backgroundShortcuts
@@ -166,6 +194,62 @@ export function GeneralSettings() {
 				)}
 				Press <kbd className="rounded border px-1">⌘K</kbd> anywhere to search.
 			</div>
+		</div>
+	);
+}
+
+const MAX_DIGESTS = 4;
+
+/** The digest times: edit, add (up to 4) and remove (at least one stays). */
+function DigestTimes({ times }: { times: string[] }) {
+	const save = (next: string[]) =>
+		preferences.set("digest", {
+			...preferences.get().digest,
+			times: [...new Set(next)].sort(),
+		});
+	return (
+		<div className="mt-2 flex flex-wrap items-center gap-2">
+			{times.map((time, i) => (
+				<span key={time} className="inline-flex items-center gap-1">
+					<Input
+						type="time"
+						className="h-8 w-28"
+						defaultValue={time}
+						aria-label={`Digest ${i + 1}`}
+						onBlur={(e) => {
+							const value = e.target.value;
+							if (/^\d{2}:\d{2}$/.test(value) && value !== time)
+								save(times.map((t) => (t === time ? value : t)));
+						}}
+					/>
+					{times.length > 1 && (
+						<Button
+							size="sm"
+							variant="ghost"
+							className="h-8 px-2 text-muted-foreground"
+							aria-label={`Remove the digest at ${time}`}
+							onClick={() => save(times.filter((t) => t !== time))}
+						>
+							×
+						</Button>
+					)}
+				</span>
+			))}
+			{times.length < MAX_DIGESTS && (
+				<Button
+					size="sm"
+					variant="outline"
+					className="h-8"
+					onClick={() => {
+						const free = ["09:00", "12:00", "14:00", "16:00", "18:00"].find(
+							(t) => !times.includes(t),
+						);
+						if (free) save([...times, free]);
+					}}
+				>
+					Add a time
+				</Button>
+			)}
 		</div>
 	);
 }

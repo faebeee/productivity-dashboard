@@ -8,12 +8,15 @@ import { queryKeys } from "#/lib/query-keys";
 import { localDayKey } from "#/lib/time";
 import {
 	addToToday,
+	captureToToday,
 	fetchAgenda,
+	fetchAgendaBetween,
 	fetchClockStatus,
 	fetchCompletedSince,
 	fetchInProgress,
 	fetchToday,
 	removeFromToday,
+	scheduleTodayItem,
 	setTodayDone,
 } from "./fetchers";
 
@@ -25,7 +28,19 @@ export const todayQueries = {
 			queryFn: () => fetchAgenda(day),
 		}),
 
-	/** Provider data: refreshed with the other integrations. */
+	/** Events of a longer period (weekly review, trends). Pass whole days. */
+	agendaBetween: (from: Date, to: Date) =>
+		queryOptions({
+			queryKey: [
+				...queryKeys.combined,
+				"agenda-between",
+				from.getTime(),
+				to.getTime(),
+			],
+			queryFn: () => fetchAgendaBetween(from, to),
+			staleTime: 5 * 60_000,
+		}),
+
 	/** Clocked in or not: refreshed every minute so the hours keep counting. */
 	clock: () =>
 		queryOptions({
@@ -76,3 +91,13 @@ export const useSetTodayDone = () =>
 
 export const useRemoveFromToday = () =>
 	useTodayMutation((id: string) => removeFromToday(id));
+
+export const useScheduleTodayItem = () =>
+	useTodayMutation(
+		({ id, box }: { id: string; box: { at: Date; minutes: number } | null }) =>
+			scheduleTodayItem(id, box),
+	);
+
+/** Adds a note, with a time box when the text ends in "@14:00 45m". */
+export const useCaptureToToday = () =>
+	useTodayMutation((text: string) => captureToToday(text));

@@ -55,6 +55,10 @@ export function summaryUserPrompt(input: {
 	scope?: string;
 	review: DailyReview;
 	notes: readonly string[];
+	/** Heading of the review's "today" section (weekly: what's still open). */
+	plannedTitle?: string;
+	/** Extra lines first, e.g. the week's numbers. */
+	facts?: readonly string[];
 }): string {
 	const { review } = input;
 	let budget = PROMPT_DESCRIPTIONS_BUDGET;
@@ -79,12 +83,15 @@ export function summaryUserPrompt(input: {
 	return [
 		`Period: ${input.periodTitle}`,
 		input.scope,
+		...(input.facts && input.facts.length > 0
+			? [section("Numbers", input.facts)]
+			: []),
 		section("Done (grouped)", review.done.lines),
 		section(
 			"Timeline (newest first)",
 			more > 0 ? [...shown, `… and ${more} older entries`] : shown,
 		),
-		section("Planned today", review.today.lines),
+		section(input.plannedTitle ?? "Planned today", review.today.lines),
 		section("Blockers (waiting on others)", review.blockers.lines),
 		...(input.notes.length > 0 ? [section("My notes", input.notes)] : []),
 	]

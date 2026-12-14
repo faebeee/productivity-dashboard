@@ -1,4 +1,9 @@
+import type { AttentionItem } from "@dashboard/core/attention";
+import type { CalendarEvent } from "@dashboard/core/calendar-event";
 import { ALL_CONTEXTS_ID } from "@dashboard/core/context";
+import { snoozeUntil } from "@dashboard/core/dismissal";
+import { timeBoxOn } from "@dashboard/core/today";
+import { minutesOfDay, preferences } from "@dashboard/platform/preferences";
 import { expireCachedData } from "@dashboard/platform/services";
 import { appearance } from "@dashboard/ui/appearance/appearance";
 import { THEMES } from "@dashboard/ui/appearance/themes";
@@ -6,13 +11,21 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import {
+	AlarmClockOff,
 	Bell,
+	CalendarClock,
 	CalendarPlus,
+	CalendarRange,
+	CircleCheck,
+	Compass,
 	History,
 	Hourglass,
+	Inbox,
 	Layers,
 	LayoutDashboard,
 	Moon,
+	MoonStar,
+	NotebookPen,
 	Palette,
 	PlugZap,
 	Radio,
@@ -22,6 +35,8 @@ import {
 	Siren,
 	Sparkles,
 	Sun,
+	TrendingUp,
+	Video,
 } from "lucide-react";
 import {
 	type ComponentType,
@@ -40,21 +55,31 @@ import {
 import { ItemIcon } from "#/components/source-kit/item-icon";
 import { useSources } from "#/components/source-kit/source-context";
 import { KIND_FOR_REASON } from "#/features/attention/kinds";
-import { useAttention } from "#/features/attention/queries";
+import { useAttention, useDismissMany } from "#/features/attention/queries";
 import {
 	useContexts,
 	useSwitchContext,
 } from "#/features/contexts/use-contexts";
 import { feedQueries } from "#/features/feed/queries";
 import { releaseQueries } from "#/features/releases/queries";
-import { useAddToToday } from "#/features/today/queries";
+import { parseCapture } from "#/features/today/capture";
+import {
+	todayQueries,
+	useCaptureToToday,
+	useSetTodayDone,
+} from "#/features/today/queries";
+import { waitingQueries } from "#/features/waiting/queries";
 import { integrationManifests } from "#/integrations/registry";
 import { integrationBackends } from "#/integrations/runtime-registry";
+import { formatDuration } from "#/lib/time";
+import { useNextUp } from "./next-up/use-next-up";
 
 /**
- * ⌘K / Ctrl+K: jump to any page or search everything already loaded
- * (urgent items, My Work, releases). Composition lives in `app/` because it
- * spans several features.
+ * ⌘K / Ctrl+K: jump to any page, search everything already loaded
+ * (urgent items, My Work, Waiting, releases, your list) and run actions:
+ * capture a (time-boxed) note, what to do next, join the next call, snooze
+ * urgent items, tick off list items. Composition lives in `app/` because
+ * it spans several features.
  */
 
 const PaletteContext = createContext<() => void>(() => {});
@@ -70,9 +95,13 @@ const PAGES: {
 	{ to: "/live", label: "Live stream", icon: Radio },
 	{ to: "/today", label: "Today", icon: Sun },
 	{ to: "/review", label: "Daily review (standup)", icon: History },
+	{ to: "/review/week", label: "Weekly review", icon: CalendarRange },
+	{ to: "/wrap-up", label: "Wrap up your day", icon: MoonStar },
 	{ to: "/urgent", label: "Urgent", icon: Siren },
 	{ to: "/waiting", label: "Waiting", icon: Hourglass },
+	{ to: "/digest", label: "Digest", icon: Inbox },
 	{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+	{ to: "/trends", label: "Trends", icon: TrendingUp },
 	...integrationManifests
 		.filter((m) => m.overview)
 		.map((m) => ({ to: `/apps/${m.id}`, label: m.name, icon: m.icon })),
@@ -148,7 +177,30 @@ function PaletteContent({ close }: { close: () => void }) {
 	const releases = useQuery(releaseQueries.all());
 	const loading = urgent.isPending || feed.isPending || releases.isPending;
 	const [search, setSearch] = useState("");
-	const addToToday = useAddToToday();
+	const capture = useCaptureToToday();
+	const setTodayDone = useSetTodayDone();
+	const dismissMany = useDismissMany();
+	const todayList = useQuery(todayQueries.list());
+	const agenda = useQuery(todayQueries.agenda());
+	const waiting = useQuery(waitingQueries.all());
+	const { suggestions } = useNextUp();
+	const now = new Date();
+	const parsed = parseCapture(search, now);
+	const joinable = joinableMeeting(agenda.data?.items ?? [], now);
+	const urgentItems = urgent.data?.items ?? [];
+	const urgentBySource = groupBySource(urgentItems);
+	const snooze = (items: readonly AttentionItem[], option: "1h" | "tomorrow") =>
+		dismissMany.mutate({
+			items,
+			until: snoozeUntil(
+				option,
+				new Date(),
+				minutesOfDay(preferences.get().workdayStart),
+			),
+		});
+	const oldestWaiting = [...(waiting.data?.items ?? [])].sort(
+		(a, b) => Date.parse(a.since) - Date.parse(b.since),
+	)[0];
 	const { contexts, viewed: viewedContext } = useContexts();
 	const switchContext = useSwitchContext();
 
@@ -177,7 +229,7 @@ function PaletteContent({ close }: { close: () => void }) {
 					autoFocus
 					value={search}
 					onValueChange={setSearch}
-					placeholder="Search pages, PRs, issues, mail, releases…"
+					placeholder="Search, run an action, or type a note (@14:00 to plan it)…"
 					className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
 				/>
 				<kbd className="hidden rounded border px-1.5 text-[10px] text-muted-foreground sm:block">
@@ -194,20 +246,159 @@ function PaletteContent({ close }: { close: () => void }) {
 						<PaletteItem
 							value={`add to today ${search}`}
 							forceMount
-							onSelect={() =>
-								run(() => addToToday.mutate({ kind: "note", title: search }))
-							}
+							onSelect={() => run(() => capture.mutate(search))}
 						>
 							<span className="grid size-7 place-items-center rounded-md bg-muted">
-								<CalendarPlus className="size-4" />
+								{parsed.box ? (
+									<CalendarClock className="size-4" />
+								) : (
+									<CalendarPlus className="size-4" />
+								)}
 							</span>
 							<Label
-								title={`Add “${search.trim()}” to Today`}
-								detail="New note on your Today list"
+								title={`Add “${parsed.title}” to Today`}
+								detail={
+									parsed.box
+										? `Planned at ${clock.format(parsed.box.at)} for ${formatDuration(parsed.box.minutes)}`
+										: "New note on your Today list · end with @14:00 45m to plan it"
+								}
 							/>
 						</PaletteItem>
 					</Command.Group>
 				)}
+
+				{suggestions.length > 0 && (
+					<Command.Group heading="Up next">
+						{suggestions.map((s) => (
+							<PaletteItem
+								key={s.id}
+								value={`next up what should i do ${s.title} ${s.why}`}
+								onSelect={() =>
+									s.action
+										? openLink(s.action.url)
+										: s.open
+											? openAny(s.open)
+											: run(() => navigate({ to: "/today" }))
+								}
+							>
+								<span className="grid size-7 place-items-center rounded-md bg-muted">
+									<Compass className="size-4" />
+								</span>
+								<Label title={s.title} detail={s.why} />
+							</PaletteItem>
+						))}
+					</Command.Group>
+				)}
+
+				<Command.Group heading="Actions">
+					{joinable?.meetingUrl && (
+						<PaletteItem
+							value={`join meeting call ${joinable.title}`}
+							onSelect={() => openLink(joinable.meetingUrl as string)}
+						>
+							<span className="grid size-7 place-items-center rounded-md bg-muted">
+								<Video className="size-4" />
+							</span>
+							<Label
+								title={`Join “${joinable.title}”`}
+								detail={`${Date.parse(joinable.start) <= now.getTime() ? "On now" : "Starts"} at ${clock.format(new Date(joinable.start))}`}
+							/>
+						</PaletteItem>
+					)}
+					{urgentItems.length > 0 && (
+						<>
+							<PaletteItem
+								value="snooze all urgent 1 hour hide"
+								onSelect={() => run(() => snooze(urgentItems, "1h"))}
+							>
+								<span className="grid size-7 place-items-center rounded-md bg-muted">
+									<AlarmClockOff className="size-4" />
+								</span>
+								<Label
+									title="Snooze everything urgent for 1 hour"
+									detail={`${urgentItems.length} item${urgentItems.length === 1 ? "" : "s"}; they come back on their own`}
+								/>
+							</PaletteItem>
+							<PaletteItem
+								value="snooze all urgent tomorrow morning"
+								onSelect={() => run(() => snooze(urgentItems, "tomorrow"))}
+							>
+								<span className="grid size-7 place-items-center rounded-md bg-muted">
+									<AlarmClockOff className="size-4" />
+								</span>
+								<Label
+									title="Snooze everything urgent until tomorrow"
+									detail="Back at the start of your next workday"
+								/>
+							</PaletteItem>
+							{urgentBySource.length > 1 &&
+								urgentBySource.map(([source, items]) => (
+									<PaletteItem
+										key={source}
+										value={`snooze urgent ${nameOf(source)} 1 hour`}
+										onSelect={() => run(() => snooze(items, "1h"))}
+									>
+										<span className="grid size-7 place-items-center rounded-md bg-muted">
+											<AlarmClockOff className="size-4" />
+										</span>
+										<Label
+											title={`Snooze ${nameOf(source)} for 1 hour`}
+											detail={`${items.length} urgent item${items.length === 1 ? "" : "s"}`}
+										/>
+									</PaletteItem>
+								))}
+						</>
+					)}
+					{oldestWaiting && (
+						<PaletteItem
+							value={`waiting oldest follow up ${oldestWaiting.title}`}
+							onSelect={() => openAny(oldestWaiting)}
+						>
+							<span className="grid size-7 place-items-center rounded-md bg-muted">
+								<Hourglass className="size-4" />
+							</span>
+							<Label
+								title={`Follow up: ${oldestWaiting.title}`}
+								detail={`Oldest you're waiting on · ${oldestWaiting.label}`}
+							/>
+						</PaletteItem>
+					)}
+				</Command.Group>
+
+				{search.trim() &&
+					todayList.data &&
+					todayList.data.some((t) => !t.done) && (
+						<Command.Group heading="Your list">
+							{todayList.data
+								.filter((t) => !t.done)
+								.map((item) => {
+									const box = timeBoxOn(item, now);
+									return (
+										<PaletteItem
+											key={item.id}
+											value={`today list tick off done finish ${item.id} ${item.title}`}
+											onSelect={() =>
+												run(() =>
+													setTodayDone.mutate({ id: item.id, done: true }),
+												)
+											}
+										>
+											<span className="grid size-7 place-items-center rounded-md bg-muted">
+												<CircleCheck className="size-4" />
+											</span>
+											<Label
+												title={`Tick off: ${item.title}`}
+												detail={
+													box
+														? `Planned ${clock.format(box.start)}–${clock.format(box.end)}`
+														: "On your Today list"
+												}
+											/>
+										</PaletteItem>
+									);
+								})}
+						</Command.Group>
+					)}
 
 				<Command.Group heading="Go to">
 					{PAGES.map(({ to, label, icon: Icon }) => (
@@ -342,6 +533,26 @@ function PaletteContent({ close }: { close: () => void }) {
 					</Command.Group>
 				)}
 
+				{waiting.data && waiting.data.items.length > 0 && (
+					<Command.Group heading="Waiting">
+						{waiting.data.items.slice(0, MAX_PER_GROUP).map((item) => (
+							<PaletteItem
+								key={item.id}
+								value={`waiting ${item.id} ${item.title} ${item.context ?? ""} ${nameOf(item.source)}`}
+								onSelect={() => openAny(item)}
+							>
+								<span className="grid size-7 place-items-center rounded-md bg-muted">
+									<NotebookPen className="size-4" />
+								</span>
+								<Label
+									title={item.title}
+									detail={`${nameOf(item.source)} · ${item.label}`}
+								/>
+							</PaletteItem>
+						))}
+					</Command.Group>
+				)}
+
 				{releases.data && releases.data.items.length > 0 && (
 					<Command.Group heading="Releases">
 						{releases.data.items.slice(0, MAX_PER_GROUP).map((release) => (
@@ -362,6 +573,38 @@ function PaletteContent({ close }: { close: () => void }) {
 			</Command.List>
 		</>
 	);
+}
+
+const clock = new Intl.DateTimeFormat(undefined, {
+	hour: "2-digit",
+	minute: "2-digit",
+});
+
+/** A meeting with a call link that's on now or starts within 15 minutes. */
+function joinableMeeting(
+	agenda: readonly CalendarEvent[],
+	now: Date,
+): CalendarEvent | undefined {
+	const t = now.getTime();
+	return agenda
+		.filter(
+			(e) =>
+				!e.allDay &&
+				e.meetingUrl &&
+				Date.parse(e.end) > t &&
+				Date.parse(e.start) - t <= 15 * 60_000,
+		)
+		.sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+}
+
+/** Urgent items per source, busiest first. */
+function groupBySource(
+	items: readonly AttentionItem[],
+): [string, AttentionItem[]][] {
+	const groups = new Map<string, AttentionItem[]>();
+	for (const item of items)
+		groups.set(item.source, [...(groups.get(item.source) ?? []), item]);
+	return [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
 }
 
 function PaletteItem({

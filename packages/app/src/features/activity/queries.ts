@@ -14,4 +14,17 @@ export const activityQueries = {
 			},
 			staleTime: 5 * 60_000,
 		}),
+
+	/** What you did in [from, to) (weekly review, trends). Pass whole days. */
+	between: (from: Date, to: Date) =>
+		queryOptions({
+			queryKey: [
+				...queryKeys.combined,
+				"activity-between",
+				from.getTime(),
+				to.getTime(),
+			],
+			queryFn: () => fetchActivity(from, to),
+			staleTime: 5 * 60_000,
+		}),
 };

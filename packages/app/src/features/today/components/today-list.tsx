@@ -1,4 +1,4 @@
-import type { TodayItem } from "@dashboard/core/today";
+import { type TodayItem, timeBoxOn } from "@dashboard/core/today";
 import { Button } from "@dashboard/ui/components/button";
 import { Input } from "@dashboard/ui/components/input";
 import { cn } from "@dashboard/ui/lib/utils";
@@ -14,10 +14,18 @@ import {
 import { QueryState } from "#/components/widget-kit/query-state";
 import {
 	todayQueries,
-	useAddToToday,
+	useCaptureToToday,
 	useRemoveFromToday,
 	useSetTodayDone,
 } from "../queries";
+import { formatSlot, TimeBoxMenu } from "./time-box-menu";
+
+/** Planned items first (by time), then the rest in the order you added them. */
+function planOrder(items: TodayItem[], now: Date): TodayItem[] {
+	const start = (item: TodayItem) =>
+		timeBoxOn(item, now)?.start.getTime() ?? Number.POSITIVE_INFINITY;
+	return [...items].sort((a, b) => start(a) - start(b));
+}
 
 /** Your list for the day: open items first, finished ones struck through. */
 export function TodayList() {
@@ -31,7 +39,10 @@ export function TodayList() {
 				emptyMessage="Nothing planned yet. Add a note, or pin items with the calendar icon on any row."
 			>
 				{(items) => {
-					const open = items.filter((i) => !i.done);
+					const open = planOrder(
+						items.filter((i) => !i.done),
+						new Date(),
+					);
 					const done = items.filter((i) => i.done);
 					return (
 						<div className="space-y-3">
@@ -66,11 +77,11 @@ export function TodayList() {
 
 function AddNote() {
 	const [title, setTitle] = useState("");
-	const add = useAddToToday();
+	const add = useCaptureToToday();
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		if (!title.trim()) return;
-		add.mutate({ kind: "note", title }, { onSuccess: () => setTitle("") });
+		add.mutate(title, { onSuccess: () => setTitle("") });
 	};
 	return (
 		<form onSubmit={submit} className="flex gap-2">
@@ -79,7 +90,7 @@ function AddNote() {
 			</label>
 			<Input
 				id="today-add"
-				placeholder="Add a task or note for today…"
+				placeholder="Add a task or note… (@14:00 45m plans it)"
 				value={title}
 				onChange={(e) => setTitle(e.target.value)}
 				autoComplete="off"
@@ -109,6 +120,9 @@ function TodayRow({ item }: { item: TodayItem }) {
 		detailRef: ref?.detailRef,
 	});
 	const checkboxId = `today-${item.id}`;
+	const now = new Date();
+	const box = item.done ? null : timeBoxOn(item, now);
+	const running = box && box.start.getTime() <= now.getTime() && now < box.end;
 
 	return (
 		<div className="group flex items-center gap-3 rounded-md px-1 py-2 hover:bg-accent/60">
@@ -151,6 +165,20 @@ function TodayRow({ item }: { item: TodayItem }) {
 					</label>
 				)}
 			</div>
+			{box && (
+				<span
+					className={cn(
+						"shrink-0 rounded-md px-1.5 py-0.5 text-xs tabular-nums",
+						running
+							? "bg-primary/10 font-medium text-primary"
+							: "bg-muted text-muted-foreground",
+					)}
+					title={running ? "Planned for now" : "Planned"}
+				>
+					{formatSlot(box.start, box.end)}
+				</span>
+			)}
+			{!item.done && <TimeBoxMenu item={item} />}
 			<Button
 				variant="ghost"
 				size="icon"
