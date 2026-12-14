@@ -92,7 +92,8 @@ jobs:
           DASHBOARD_SENTRY_CLIENT_SECRET: ${{ secrets.DASHBOARD_SENTRY_CLIENT_SECRET }}
         with:
           projectPath: apps/desktop
-          tauriScript: npm run tauri --
+          # tauri-action adds the "--" npm needs before the arguments itself.
+          tauriScript: npm run tauri
           # With the key: signed updater files (.app.tar.gz, .sig) too.
           args: --target ${{ matrix.target }} ${{ steps.signing.outputs.args }}
           tagName: ${{ github.ref_name }}
