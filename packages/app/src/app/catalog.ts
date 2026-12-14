@@ -1,4 +1,5 @@
 import type { WidgetDefinition } from "@dashboard/core/widget";
+import { createAiUsageWidget } from "#/features/ai-usage/widget";
 import { createAttentionWidget } from "#/features/attention/widget";
 import type { WidgetPlacement } from "#/features/dashboard/model";
 import { createFeedWidget } from "#/features/feed/widget";
@@ -16,6 +17,7 @@ export const widgetCatalog: readonly WidgetDefinition[] = [
 	createAttentionWidget(),
 	createFeedWidget(),
 	createReleasesWidget(),
+	createAiUsageWidget(),
 	...integrationManifests.flatMap((manifest) => manifest.widgets),
 ];
 

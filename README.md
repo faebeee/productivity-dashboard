@@ -133,6 +133,18 @@ They use the same provider and the same storage: a stored result is shown while 
 
 Everything is computed on your computer from the same data as the Daily review: one activity request per source for the whole period and the calendars' events (only events know their length). GitHub and Jira searches read up to 5 pages of 100 per kind (usually one); when a kind reaches 500, the page says that counts may be low. GitHub keeps commit events for 90 days (300 events at most). Sent mail isn't shown: the mail sources report one short page of messages, not a count. The numbers are in `packages/app/src/app/trends/period-stats.ts`.
 
+## AI usage
+
+**AI usage** (sidebar, `/ai-usage`) shows what your AI accounts used, read from each provider's own usage API. It counts everything an account did, from any app or key, not only this app's requests. It's independent of the AI provider the app's features use (Preferences → AI): its accounts have their own read-only keys and their own storage. Connect as many accounts as you like, including several of one provider (e.g. two Claude organizations), with **Connect account**; each key is checked by reading the usage once before it's saved. A card per account shows its periods, what's left of a plan, a chart per UTC day (cost, tokens or requests, whichever the provider reports) and the models. The *AI usage* dashboard widget lists today and the longest period per account.
+
+| Provider | Shows | Needs |
+|---|---|---|
+| Claude | Tokens (input incl. cache reads and writes), requests and cost per day and model, last 30 days, from the Usage and Cost Analytics API (beta). Usage arrives a few hours late; the card says up to when. | An **Admin API key** (`sk-ant-admin…`), created by an organization admin in the Claude Console. A regular API key can't read usage, and an individual Console account has to set up an organization first. |
+| Ollama Cloud | Requests, tokens and their value per day and model, last 30 days, and the plan's credits left (or session and weekly limits on legacy plans). Ollama allows 10 usage requests a minute; each refresh makes 2. | An API key from ollama.com. Local Ollama has no usage to read. |
+| GitHub Copilot | Premium requests this month and today, per model, and how many the plan included and what was billed. A model with a multiplier counts more than once per request. | A **classic** personal access token with the `user` scope: GitHub's billing API doesn't take fine-grained tokens. Only for a Copilot plan you pay for yourself: a seat from an organization is billed to it. |
+
+Usage refreshes every 15 minutes while shown, or with the refresh button on a card. Nothing about it is stored except the accounts (name, provider and encrypted key). Adapters implement `AiUsageProviderDefinition` (`packages/core/src/ai-usage.ts`) in `packages/app/src/ai-usage/providers/` and are listed in `packages/app/src/ai-usage/registry.ts`.
+
 ## Digest
 
 **Digest** (sidebar, `/digest`) collects what changed in your tools that isn't urgent: My Work items (mail, ticket and PR updates, review requests, errors) updated since you last marked it read, minus everything Urgent shows. Without a mark it covers the last 24 hours. Items are grouped by source; *Mark all as read* starts over.
@@ -249,9 +261,9 @@ Code: native parts are in `apps/desktop/src-tauri/src/desktop.rs`, the `Host.des
 
 | What | Where |
 |---|---|
-| SQLite DB (connected accounts without their tokens, OAuth clients, LLM API keys, AI results: summaries, reports, briefings, triage; layout, Today list and time boxes, cleared Live entries, cached API responses, and marks: when you last wrapped up, read or got the digest, and which reminders and alerts were sent) | App config dir, e.g. `~/Library/Application Support/local.productivity-dashboard/dashboard.db` |
+| SQLite DB (connected accounts without their tokens, OAuth clients, LLM API keys, AI usage accounts and their keys, AI results: summaries, reports, briefings, triage; layout, Today list and time boxes, cleared Live entries, cached API responses, and marks: when you last wrapped up, read or got the digest, and which reminders and alerts were sent) | App config dir, e.g. `~/Library/Application Support/local.productivity-dashboard/dashboard.db` |
 | OAuth tokens (token vault, AES-256-GCM) | `token-vault` in the same directory, readable by the native process only |
-| Key that encrypts client secrets, LLM API keys and the cache (`token-encryption-key`), and the token vault's key (`token-vault-key`, never handed to the webview) | OS credential store (macOS Keychain, Windows Credential Manager, Linux Secret Service) |
+| Key that encrypts client secrets, LLM API keys, AI usage keys and the cache (`token-encryption-key`), and the token vault's key (`token-vault-key`, never handed to the webview) | OS credential store (macOS Keychain, Windows Credential Manager, Linux Secret Service) |
 
 Migrations in `packages/platform/drizzle/` are bundled into the app and applied on startup.
 
@@ -319,8 +331,10 @@ packages/                 Shared code, consumed as TypeScript source (no build s
     src/features/                   dashboard/, feed/, today/, waiting/, activity/, attention/,
                                     releases/, connections/, preferences/, integration-overview/,
                                     stream/ (Live list, cleared entries),
-                                    ai-summary/ (LLM calls, stored results, triage, settings)
+                                    ai-summary/ (LLM calls, stored results, triage, settings),
+                                    ai-usage/ (usage accounts, AI usage page and widget)
     src/llm/                        LLM provider adapters (providers/) + registry.ts
+    src/ai-usage/                   AI usage provider adapters (providers/) + registry.ts
     src/lib/                        Small shared helpers (time, standup text, source collection)
     src/app/                        Composition: query client, widget catalog, app shell,
                                     command palette, external links, desktop sync, and pages
@@ -369,7 +383,7 @@ Apart from the token vault, the Rust side stays thin on purpose, so product logi
 
 - **OAuth tokens never reach the webview:** the token vault (`apps/desktop/src-tauri/src/vault.rs`) stores them AES-256-GCM encrypted, with its own keychain key that is never handed to the webview. The webview names a connection (`IntegrationContext.connection`); the vault adds the bearer token, refreshes it, and only sends it to that integration's own API hosts and paths (fixed in `vault.rs`, along with the token endpoints). It only makes `GET` requests, ignores `Authorization`/`Cookie` headers from the webview, follows redirects within the same origin only, and never returns a token. So injected script can read through the APIs while the app runs, but can't take the tokens elsewhere or write with them. Tokens of older versions move from SQLite into the vault the first time each integration is used.
 - **Other secrets at rest:** OAuth client secrets, LLM API keys, cached API responses and AI results are AES-256-GCM encrypted (random IV per value) with a key held in the OS keychain (`apps/desktop/src-tauri/src/secrets.rs`).
-- **Network:** the webview may only call the URLs in `packages/platform/src/http-allowlist.ts` (the LLM providers `api.anthropic.com`, `ollama.com`, `models.github.ai` and a local Ollama on `127.0.0.1:11434`), enforced by `apps/desktop/src-tauri/capabilities/default.json` (a test keeps the two in sync). Provider APIs and token endpoints aren't on that list: only the token vault reaches them. Redirects are checked against the same list (`plugins.http.scopeRedirects`), so an allowed host can't forward a request, or an API key, elsewhere.
+- **Network:** the webview may only call the URLs in `packages/platform/src/http-allowlist.ts` (the LLM providers `api.anthropic.com`, `ollama.com`, `models.github.ai` and a local Ollama on `127.0.0.1:11434`, plus, for AI usage, GitHub's `/user` and `/users/*/settings/billing/*` on `api.github.com`), enforced by `apps/desktop/src-tauri/capabilities/default.json` (a test keeps the two in sync). Provider APIs and token endpoints aren't on that list: only the token vault reaches them. Redirects are checked against the same list (`plugins.http.scopeRedirects`), so an allowed host can't forward a request, or an API key, elsewhere.
 - **Window:** a strict CSP (no inline or remote scripts, `object-src 'none'`, `form-action 'none'`, frames only from the app). Links to other sites open in the system browser.
 - **OAuth:** random `state` (checked before anything else in the redirect) and PKCE where the provider supports it (Atlassian doesn't). The loopback listener binds to 127.0.0.1 only, for one flow at a time, and closes when the flow ends.
 - **Untrusted input in queries:** attendee addresses from calendar invites must be plain addresses before they go into a Gmail or Outlook search; Jira text is quoted and escaped, ticket keys are validated.
@@ -421,6 +435,7 @@ Connection handling, the OAuth flow, the credentials form, the feed, the dashboa
 | Shell (Tauri → something else) | a new `apps/<shell>/` with a `Host` adapter and an entry that calls `createAppRouter()` |
 | OAuth details of a provider | that integration's `oauth.ts` |
 | LLM provider (add or change one) | an adapter in `packages/app/src/llm/providers/`, `llm/registry.ts`, and its host in the HTTP allowlist |
+| AI usage provider (add or change one) | an adapter in `packages/app/src/ai-usage/providers/`, `ai-usage/registry.ts`, and its URLs in the HTTP allowlist |
 | Database (SQLite → other) | `packages/platform/src/db/*`, `repositories/*`, `services.ts` |
 | Grid engine (react-grid-layout) | `packages/app/src/features/dashboard/components/dashboard-grid.tsx` |
 | Token storage | `apps/desktop/src-tauri/src/vault.rs` behind `Host.tokenVault` |

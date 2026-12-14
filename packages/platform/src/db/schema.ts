@@ -38,6 +38,20 @@ export const llmCredentials = sqliteTable("llm_credentials", {
 	updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
 
+/**
+ * Accounts whose AI usage is shown on the AI usage page (Claude
+ * organizations, Ollama Cloud, GitHub Copilot). Independent of the AI
+ * provider the app's own features use: several per provider are allowed.
+ */
+export const aiUsageAccounts = sqliteTable("ai_usage_accounts", {
+	id: text("id").primaryKey(),
+	providerId: text("provider_id").notNull(),
+	name: text("name").notNull(),
+	/** The credential fields as JSON, encrypted with SecretCipher. */
+	secret: text("secret").notNull(),
+	createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 export const dashboardLayouts = sqliteTable("dashboard_layouts", {
 	id: text("id").primaryKey(),
 	items: text("items", { mode: "json" }).$type<unknown>().notNull(),

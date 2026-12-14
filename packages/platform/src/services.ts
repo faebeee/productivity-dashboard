@@ -18,6 +18,10 @@ import {
 	type AiSummaryRepository,
 	createDrizzleAiSummaryRepository,
 } from "./repositories/ai-summary-repository";
+import {
+	type AiUsageAccountRepository,
+	createDrizzleAiUsageAccountRepository,
+} from "./repositories/ai-usage-account-repository";
 import { createDrizzleCacheStore } from "./repositories/cache-repository";
 import {
 	type ConnectionRepository,
@@ -85,6 +89,8 @@ export interface Services {
 	today: TodayRepository;
 	/** API keys of LLM providers (AI summary). */
 	llmCredentials: LlmCredentialRepository;
+	/** Accounts on the AI usage page (separate from the AI provider keys). */
+	aiUsageAccounts: AiUsageAccountRepository;
 	/** Generated Daily Review summaries, reused while the review is unchanged. */
 	aiSummaries: AiSummaryRepository;
 	/** Entries cleared from the Live stream. */
@@ -233,6 +239,7 @@ export async function createServices(host: Host): Promise<Services> {
 		dismissals: createDrizzleDismissalRepository(db),
 		today: createDrizzleTodayRepository(db),
 		llmCredentials: createDrizzleLlmCredentialRepository(db, cipher),
+		aiUsageAccounts: createDrizzleAiUsageAccountRepository(db, cipher),
 		aiSummaries,
 		streamDismissals,
 		marks: createDrizzleMarkRepository(db),

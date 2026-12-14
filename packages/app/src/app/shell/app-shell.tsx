@@ -2,6 +2,7 @@ import { getHost } from "@dashboard/platform/host";
 import { Link } from "@tanstack/react-router";
 import {
 	CalendarRange,
+	Gauge,
 	History,
 	Hourglass,
 	Inbox,
@@ -33,6 +34,7 @@ const MAIN_NAV = [
 	{ to: "/digest", label: "Digest", icon: Inbox },
 	{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 	{ to: "/trends", label: "Trends", icon: TrendingUp },
+	{ to: "/ai-usage", label: "AI usage", icon: Gauge },
 ] as const;
 
 /** One entry per integration that ships an overview page. */
@@ -154,6 +156,7 @@ function NavLink({
 		| "/review"
 		| "/review/week"
 		| "/trends"
+		| "/ai-usage"
 		| "/urgent"
 		| "/waiting"
 		| "/digest"
