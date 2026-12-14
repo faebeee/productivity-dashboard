@@ -1,9 +1,14 @@
 import type { IntegrationManifest } from "@dashboard/core/integration";
 import { Clock, Scale, Timer } from "lucide-react";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { CREWMEISTER_APP, CREWMEISTER_ID } from "./constants";
-import { CrewmeisterOverview } from "./overview";
 import { crewmeisterSetupGuide } from "./setup-guide";
 import { ClockCounterWidget, OvertimeBalanceWidget } from "./widgets";
+
+// Loaded when first shown: kept out of the app's startup code.
+const CrewmeisterOverview = lazyComponent(() =>
+	import("./overview").then((m) => m.CrewmeisterOverview),
+);
 
 export const crewmeisterManifest: IntegrationManifest = {
 	id: CREWMEISTER_ID,

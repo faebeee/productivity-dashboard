@@ -1,7 +1,7 @@
 import type { WidgetDefinition } from "@dashboard/core/widget";
 import { workScopeSchema } from "@dashboard/core/work-scope";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
 import { z } from "zod";
 import {
@@ -10,15 +10,17 @@ import {
 	widgetGroupLabel,
 } from "#/app/catalog";
 import { PageHeader } from "#/app/shell/app-shell";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { connectionQueries } from "#/features/connections/queries";
 import { useIsIntegrationEnabled } from "#/features/contexts/use-contexts";
 import { layoutQueries } from "#/features/dashboard/queries";
 import { rootRoute } from "./__root";
 
 /** Loaded when first opened, so the app starts with less code. */
-const DashboardPage = lazyRouteComponent(
-	() => import("#/features/dashboard/components/dashboard-page"),
-	"DashboardPage",
+const DashboardPage = lazyComponent(() =>
+	import("#/features/dashboard/components/dashboard-page").then(
+		(m) => m.DashboardPage,
+	),
 );
 
 const searchSchema = z.object({

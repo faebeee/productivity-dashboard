@@ -1,10 +1,21 @@
 import type { IntegrationManifest } from "@dashboard/core/integration";
 import { MICROSOFT_SETUP_GUIDE } from "@dashboard/platform/oauth/microsoft";
 import { CalendarDays } from "lucide-react";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { OUTLOOK_CALENDAR_ID, UPCOMING_DAYS } from "./constants";
-import { OutlookEventDetailView } from "./event-detail-view";
-import { OutlookCalendarOverview } from "./overview";
-import { OutlookUpcomingEventsWidget } from "./widgets/upcoming-events-widget";
+
+// Loaded when first shown: kept out of the app's startup code.
+const OutlookEventDetailView = lazyComponent(() =>
+	import("./event-detail-view").then((m) => m.OutlookEventDetailView),
+);
+const OutlookCalendarOverview = lazyComponent(() =>
+	import("./overview").then((m) => m.OutlookCalendarOverview),
+);
+const OutlookUpcomingEventsWidget = lazyComponent(() =>
+	import("./widgets/upcoming-events-widget").then(
+		(m) => m.OutlookUpcomingEventsWidget,
+	),
+);
 
 export const outlookCalendarManifest: IntegrationManifest = {
 	id: OUTLOOK_CALENDAR_ID,

@@ -1,0 +1,3 @@
+@import '@dashboard/app/styles.css';
+/* Tailwind scans the app's sources through the import above; add the demo's own. */
+@source "./";

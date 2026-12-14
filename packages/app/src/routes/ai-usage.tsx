@@ -1,11 +1,13 @@
-import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
 import { PageHeader } from "#/app/shell/app-shell";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { rootRoute } from "./__root";
 
 /** Loaded when first opened, so the app starts with less code. */
-const AiUsagePage = lazyRouteComponent(
-	() => import("#/features/ai-usage/components/ai-usage-page"),
-	"AiUsagePage",
+const AiUsagePage = lazyComponent(() =>
+	import("#/features/ai-usage/components/ai-usage-page").then(
+		(m) => m.AiUsagePage,
+	),
 );
 
 export const aiUsageRoute = createRoute({

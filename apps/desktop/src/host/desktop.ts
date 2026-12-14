@@ -21,6 +21,7 @@ import {
 	sendNotification,
 } from "@tauri-apps/plugin-notification";
 import { actionTypeId, notificationExtra, routeAction } from "./notifications";
+import { createTauriUpdates } from "./updates";
 
 /** Created in src-tauri/src/desktop.rs. */
 const TRAY_ID = "main";
@@ -172,5 +173,10 @@ export function createTauriDesktopShell({
 			});
 			return () => unregister(accelerator);
 		},
+
+		updates:
+			__UPDATER_CONFIGURED__ && !import.meta.env.DEV
+				? createTauriUpdates()
+				: null,
 	};
 }

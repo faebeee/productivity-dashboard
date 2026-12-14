@@ -119,6 +119,27 @@ export interface DesktopShell {
 		accelerator: string,
 		onPress: () => void,
 	): Promise<() => Promise<void>>;
+	/** In-app updates; null when this build can't update itself. */
+	updates: AppUpdates | null;
+}
+
+/** A newer version than the one running. */
+export interface AvailableUpdate {
+	version: string;
+	/** The release notes (Markdown), if the release has any. */
+	notes: string | null;
+	date: Date | null;
+}
+
+export interface AppUpdates {
+	/** The newest version, or null when this one is up to date. */
+	check(): Promise<AvailableUpdate | null>;
+	/**
+	 * Downloads and installs the update `check` last found, then restarts
+	 * the app. `onProgress` gets the downloaded fraction (null while the
+	 * size is unknown).
+	 */
+	install(onProgress?: (fraction: number | null) => void): Promise<void>;
 }
 
 /** Tokens from before the token vault, moved into it once. */

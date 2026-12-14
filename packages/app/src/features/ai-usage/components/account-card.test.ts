@@ -55,6 +55,8 @@ describe("AccountCard", () => {
 		expect(html).toContain("3.3k tokens");
 		expect(html).toContain("$72.50 of $100.00 left");
 		expect(html).toContain("Cost per day");
+		// No cost yet today still reads as money, like the other periods.
+		expect(html).toContain("$0.03");
 		expect(html).toContain("gpt-oss:120b");
 		expect(html).toContain("Days are UTC.");
 	});
@@ -72,7 +74,9 @@ describe("AccountCard", () => {
 		});
 		expect(html).toContain("GitHub Copilot");
 		expect(html).toContain("320.5 requests");
-		expect(html).toContain("Per model, December");
+		// Said once, by the models table: no chart to label.
+		expect(html).toContain("Models, December");
+		expect(html).not.toContain("Per model");
 		expect(html).not.toContain("per day");
 	});
 });

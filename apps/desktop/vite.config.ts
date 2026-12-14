@@ -44,14 +44,29 @@ function builtInOAuthClients(mode: string) {
 }
 
 /** The app's version: what the installed app reports (src-tauri/tauri.conf.json). */
-function appVersion(): string {
-	const config = JSON.parse(
+interface TauriConfig {
+	version?: string;
+	plugins?: { updater?: { pubkey?: string } };
+}
+
+const tauriConfig = (): TauriConfig =>
+	JSON.parse(
 		readFileSync(
 			new URL("./src-tauri/tauri.conf.json", import.meta.url),
 			"utf8",
 		),
-	) as { version?: string };
-	return config.version ?? "0.0.0";
+	) as TauriConfig;
+
+function appVersion(): string {
+	return tauriConfig().version ?? "0.0.0";
+}
+
+/**
+ * Updates are offered only once a signing key is set up (README, "Releases
+ * and updates"): without its public key no update could be verified.
+ */
+function updaterConfigured(): boolean {
+	return Boolean(tauriConfig().plugins?.updater?.pubkey?.trim());
 }
 
 export default defineConfig(({ mode }) => ({
@@ -68,6 +83,23 @@ export default defineConfig(({ mode }) => ({
 	define: {
 		__BUILT_IN_OAUTH_CLIENTS__: JSON.stringify(builtInOAuthClients(mode)),
 		__APP_VERSION__: JSON.stringify(appVersion()),
+		__UPDATER_CONFIGURED__: JSON.stringify(updaterConfigured()),
 	},
 	plugins: [devtools(), tailwindcss(), viteReact(), themeInit()],
+	build: {
+		rolldownOptions: {
+			output: {
+				// React in a chunk of its own: it's most of the startup code, and
+				// the app's own entry chunk stays small (under Vite's 500 kB note).
+				advancedChunks: {
+					groups: [
+						{
+							name: "react",
+							test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+						},
+					],
+				},
+			},
+		},
+	},
 }));

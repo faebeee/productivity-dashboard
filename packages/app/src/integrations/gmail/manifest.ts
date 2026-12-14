@@ -1,11 +1,18 @@
 import type { IntegrationManifest } from "@dashboard/core/integration";
 import { GOOGLE_SETUP_GUIDE } from "@dashboard/platform/oauth/google";
 import { Mail } from "lucide-react";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { createWorkItemWidget } from "#/components/widget-kit/create-work-item-widget";
 import { GMAIL_ID } from "./constants";
-import { EmailDetailView } from "./email-detail-view";
-import { GmailOverview } from "./overview";
 import { gmailQueries } from "./queries";
+
+// Loaded when first shown: kept out of the app's startup code.
+const EmailDetailView = lazyComponent(() =>
+	import("./email-detail-view").then((m) => m.EmailDetailView),
+);
+const GmailOverview = lazyComponent(() =>
+	import("./overview").then((m) => m.GmailOverview),
+);
 
 export const gmailManifest: IntegrationManifest = {
 	id: GMAIL_ID,

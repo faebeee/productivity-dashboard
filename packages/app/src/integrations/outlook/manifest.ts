@@ -1,11 +1,18 @@
 import type { IntegrationManifest } from "@dashboard/core/integration";
 import { MICROSOFT_SETUP_GUIDE } from "@dashboard/platform/oauth/microsoft";
 import { Mail } from "lucide-react";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { createWorkItemWidget } from "#/components/widget-kit/create-work-item-widget";
 import { OUTLOOK_ID } from "./constants";
-import { OutlookEmailDetailView } from "./email-detail-view";
-import { OutlookOverview } from "./overview";
 import { outlookQueries } from "./queries";
+
+// Loaded when first shown: kept out of the app's startup code.
+const OutlookEmailDetailView = lazyComponent(() =>
+	import("./email-detail-view").then((m) => m.OutlookEmailDetailView),
+);
+const OutlookOverview = lazyComponent(() =>
+	import("./overview").then((m) => m.OutlookOverview),
+);
 
 export const outlookManifest: IntegrationManifest = {
 	id: OUTLOOK_ID,

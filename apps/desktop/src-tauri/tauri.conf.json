@@ -42,6 +42,12 @@
   "plugins": {
     "http": {
       "scopeRedirects": true
+    },
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/faebeee/productivity-dashboard/releases/latest/download/latest.json"
+      ]
     }
   }
 }

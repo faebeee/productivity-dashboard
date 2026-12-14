@@ -1,11 +1,18 @@
 import type { IntegrationManifest } from "@dashboard/core/integration";
 import { Rocket, SquareKanban } from "lucide-react";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { createWorkItemWidget } from "#/components/widget-kit/create-work-item-widget";
 import { JIRA_ID } from "./constants";
-import { JiraIssueDetailView } from "./issue-detail-view";
-import { JiraOverview } from "./overview";
 import { jiraQueries } from "./queries";
 import { jiraSetupGuide } from "./setup-guide";
+
+// Loaded when first shown: kept out of the app's startup code.
+const JiraIssueDetailView = lazyComponent(() =>
+	import("./issue-detail-view").then((m) => m.JiraIssueDetailView),
+);
+const JiraOverview = lazyComponent(() =>
+	import("./overview").then((m) => m.JiraOverview),
+);
 
 export const jiraManifest: IntegrationManifest = {
 	id: JIRA_ID,

@@ -254,8 +254,9 @@ Themes are token overrides in `packages/ui/src/themes.css` (`:root[data-theme="�
 - **Open at login**: toggle in **Preferences**.
 - **⌘K / Ctrl+K** searches pages, urgent items, My Work, Waiting and releases, and runs actions: add a note to Today (time-boxed with `@14:00 45m`), *Up next* suggestions, *Join* the meeting that's on or starts within 15 minutes, snooze everything urgent (or one source) for an hour or until tomorrow, follow up on the oldest thing you're waiting for, and, while you type, tick off items on your list.
 - The window remembers its size and position. On macOS, content runs under a transparent title bar.
+- **Updates:** the app checks GitHub for a newer release at start and every 6 hours. When there is one, *Update to X.Y.Z* appears in the sidebar; it shows the release notes and **Restart and update** downloads it, checks its signature and restarts. **Preferences → General → Updates** has *Check now*. Builds without an update key (see [Releases and updates](#releases-and-updates)) and `npm run dev` don't offer updates.
 
-Code: native parts are in `apps/desktop/src-tauri/src/desktop.rs`, the `Host.desktop` port in `packages/platform/src/host.ts`, and its Tauri adapter in `apps/desktop/src/host/desktop.ts`. `packages/app/src/app/desktop/desktop-sync.tsx` mirrors the urgent items to the menu bar, badge and notifications, and the notify rule lives in `packages/app/src/features/attention/alerts.ts`.
+Code: native parts are in `apps/desktop/src-tauri/src/desktop.rs` (updates: `tauri-plugin-updater` in `lib.rs`, its adapter in `apps/desktop/src/host/updates.ts`, the UI in `packages/app/src/features/updates/`), the `Host.desktop` port in `packages/platform/src/host.ts`, and its Tauri adapter in `apps/desktop/src/host/desktop.ts`. `packages/app/src/app/desktop/desktop-sync.tsx` mirrors the urgent items to the menu bar, badge and notifications, and the notify rule lives in `packages/app/src/features/attention/alerts.ts`.
 
 ## Where data lives
 
@@ -285,6 +286,44 @@ Client secrets are stored encrypted on this device. Desktop apps are "public" OA
 
 > The port is fixed in `OAUTH_LOOPBACK_PORT` (`packages/platform/src/services.ts`) because Atlassian matches redirect URIs exactly. If you change it, update the registered URIs.
 
+## Browser demo and end-to-end tests
+
+`npm run demo` serves the whole app in a browser on **http://127.0.0.1:3300** with made-up data, no accounts and no desktop app needed (`apps/demo`). Use it to try a change, take screenshots or show the app. Nothing leaves the page and nothing is stored: the database is SQLite in memory (sql.js), so a reload starts fresh (`?reset` also clears the theme and other browser storage).
+
+What's faked:
+
+- **Connected sources:** GitHub, Jira, Gmail and Google Calendar, with fixed sample data (PRs, issues, mail, a calendar from 12 weeks ago to next week, releases, activity). The other sources show as not connected. Each fixture replaces only the backend's data methods (`apps/demo/src/fixtures/integrations.ts`); everything above them (Urgent rules, Today, reviews, Trends, the ⌘K palette) is the real code.
+- **AI:** a local Ollama is set as the AI provider and answers with canned text (`apps/demo/src/fixtures/http.ts`).
+- **AI usage:** a Claude, an Ollama Cloud and a Copilot account with generated usage.
+- **Desktop:** notifications appear in a panel at the bottom right (*Demo · N notifications*), where their buttons and clicks work as in the app. An update to 9.9.0 is always available, and installing it reloads the page.
+- **Not faked:** signing in (refused), the dashboard's per-source widgets (they say there's no demo data) and the integrations' own settings.
+
+`npm run e2e` runs the Playwright tests in `apps/demo/e2e/` against the demo: every page loads without errors, notifications, Today capture, ⌘K, AI usage accounts, updates and the code that loads on first use. The first run needs Chromium: `npx playwright install chromium` in `apps/demo`. Pass Playwright options after `--`, e.g. `npm run e2e -- --ui` or `npm run e2e -- today`. `SCREENS=1 npm run e2e -- screens` saves light and dark screenshots of the main pages to `apps/demo/screens/`.
+
+How it fits together: `apps/demo/src/host/` implements the same `Host` port as the desktop app (sql.js driver, fetch with fixtures, a token vault that refuses, the notification panel), and a Vite plugin in `apps/demo/vite.config.ts` swaps the integration registry for the fixture one. The app itself has no demo code.
+
+## Releases and updates
+
+1. `npm run release -- minor --notes notes.md` bumps the version, runs the checks, commits and tags (see [Scripts](#scripts)).
+2. `git push origin main vX.Y.Z`. The tag starts `.github/workflows/release.yml`, which builds the app for Apple silicon and Intel Macs and attaches both, with signed update files and `latest.json`, to a **draft** GitHub release. The notes from step 1 become its text.
+3. Check the draft on GitHub and **publish** it. Installed apps then offer the update (they read `releases/latest/download/latest.json`, so only published, non-prerelease releases count).
+
+Every push to `main` and every pull request runs `.github/workflows/ci.yml`: `check`, `test` and the end-to-end tests on Linux, and the Rust tests on macOS.
+
+**One-time setup: the update key.** Updates are signed; the app installs only what its built-in public key verifies. Create the key pair yourself and keep the private key out of the repo:
+
+1. `npm run tauri -w @dashboard/desktop -- signer generate -w ~/.tauri/productivity-dashboard.key`. Choose a password. It writes the private key there and the public key to `~/.tauri/productivity-dashboard.key.pub`.
+2. Put the public key (the `.pub` file's content) in `plugins.updater.pubkey` in `apps/desktop/src-tauri/tauri.conf.json` and commit it. Builds with an empty `pubkey` don't offer updates.
+3. In the repo's **Settings → Secrets and variables → Actions**, add `TAURI_SIGNING_PRIVATE_KEY` (the private key file's content) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Optionally add the `DASHBOARD_*` values from your `.env` too, so release builds include your OAuth apps.
+
+Without these secrets, releases are still built, but without update files, so installed apps don't see them. Back up the private key: if it's lost, installed apps can't verify any later update, and you'd reinstall by hand once with a new key.
+
+Good to know:
+
+- The app isn't signed or notarized with an Apple Developer ID, so macOS blocks the first download from GitHub. Open it once with right-click → **Open**, or run `xattr -dr com.apple.quarantine "/Applications/Productivity Dashboard.app"`. Updates installed by the app aren't affected. To sign and notarize, add the `APPLE_*` secrets [tauri-action](https://github.com/tauri-apps/tauri-action) reads and pass them in `release.yml`.
+- To build a signed release locally: `export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/productivity-dashboard.key)"` (plus `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), then `npm run tauri -w @dashboard/desktop -- build --config src-tauri/tauri.release.conf.json`. A plain `npm run build` doesn't make update files and needs no key.
+- Updates come from `plugins.updater.endpoints` in `tauri.conf.json`. A fork must point it at its own repository.
+
 ## Scripts
 
 Run from the repo root; Turborepo runs each task in every workspace that has it, in dependency order, and caches the results.
@@ -298,6 +337,8 @@ Run from the repo root; Turborepo runs each task in every workspace that has it,
 | `npm run install-app` | Install the desktop app into `/Applications` (macOS; see Quick start) |
 | `npm run release -- <patch\|minor\|major\|X.Y.Z>` | Bumps the version in all six files that carry it (both `package.json`s, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `package-lock.json`), runs `check` and `test`, commits everything as `X.Y.Z` and tags `vX.Y.Z`. `--notes <file>` adds the changelog to the commit, `--dry-run` only shows what would change, `--no-checks` skips the checks. It never pushes. |
 | `npm test` | Vitest unit tests in every workspace (`cd apps/desktop/src-tauri && cargo test` for the Rust side) |
+| `npm run demo` | The browser demo with sample data on 127.0.0.1:3300 (see [Browser demo](#browser-demo-and-end-to-end-tests)) |
+| `npm run e2e` | Playwright end-to-end tests against the demo; options after `--` |
 | `npm run typecheck` | `tsc --noEmit` in every workspace |
 | `npm run check` | Biome lint/format check + typecheck |
 | `npm run format` | Apply Biome fixes |
@@ -342,15 +383,19 @@ packages/                 Shared code, consumed as TypeScript source (no build s
                                     trends/, digest/, wrap-up/, next-up/ (Up next),
                                     today/ (Done so far), triage/, meeting-prep/,
                                     stream/ (Live: feed + activity)
-    src/routes/                     Code-based TanStack Router routes + route-tree.ts
+    src/routes/                     Code-based TanStack Router routes + route-tree.ts; pages
+                                    load on first use (components/lazy/lazy-component.tsx)
     src/router.tsx                  createAppRouter(): the router the shell mounts
 apps/
   desktop/     @dashboard/desktop   Tauri shell
     src/main.tsx                    Entry: Tauri host, router, external links
     src/host/                       The Tauri adapter for Host (the only code importing @tauri-apps/*)
     src-tauri/                      Rust: plugins (sql, http, opener, notification, global-shortcut,
-                                    autostart, window-state, single-instance), keychain keys,
+                                    autostart, window-state, single-instance, updater, process),
+                                    keychain keys,
                                     token vault, OAuth loopback
+  demo/        @dashboard/demo      The app in a browser with sample data: a Host on sql.js,
+                                    fixtures (src/fixtures/), Playwright tests (e2e/)
   landing/     @dashboard/landing   Static marketing page (Vite + React), built on @dashboard/ui
     src/content.ts                  All copy and facts; sections/ only lay it out
 ```
@@ -368,6 +413,8 @@ apps/
 - `apps/desktop/src-tauri/src/oauth_loopback.rs` handles the browser login.
 
 Apart from the token vault, the Rust side stays thin on purpose, so product logic is TypeScript and unit-testable.
+
+**Startup code:** the app starts with the shell, the router and the data layer. Code needed only on some screens loads the first time it's shown, through `lazyComponent()` (`packages/app/src/components/lazy/lazy-component.tsx`): every page except Today, Urgent and Waiting, each integration's overview, detail views and own widgets (set in its `manifest.ts`), the settings sections and the ⌘K palette (fetched once the app is idle, so the first ⌘K is instant). React is a chunk of its own (`apps/desktop/vite.config.ts`). When adding a page or an integration view, load it the same way.
 
 **Data flow (one widget):**
 `widget → useQuery(githubQueries.reviewRequests())` → fetcher → `withIntegration()` (checks the OAuth client exists and the account is connected) → `service` → `api/client` (zod-validated HTTP through the token vault, which adds the token and refreshes it if needed) → `mapper` → `WorkItem[]`

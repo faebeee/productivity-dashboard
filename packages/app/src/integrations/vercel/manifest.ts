@@ -1,9 +1,16 @@
 import type { IntegrationManifest } from "@dashboard/core/integration";
 import { Rocket, Triangle } from "lucide-react";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { VERCEL_ID } from "./constants";
-import { DeploymentsWidget } from "./deployments-view";
-import { VercelOverview } from "./overview";
 import { vercelSetupGuide } from "./setup-guide";
+
+// Loaded when first shown: kept out of the app's startup code.
+const DeploymentsWidget = lazyComponent(() =>
+	import("./deployments-view").then((m) => m.DeploymentsWidget),
+);
+const VercelOverview = lazyComponent(() =>
+	import("./overview").then((m) => m.VercelOverview),
+);
 
 export const vercelManifest: IntegrationManifest = {
 	id: VERCEL_ID,

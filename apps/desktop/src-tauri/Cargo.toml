@@ -24,6 +24,9 @@ tauri-plugin-window-state = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-global-shortcut = "2"
+# In-app updates from GitHub releases (see tauri.conf.json plugins.updater).
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 tokio = { version = "1", features = ["net", "io-util", "time", "sync", "macros"] }
 serde = { version = "1", features = ["derive"] }

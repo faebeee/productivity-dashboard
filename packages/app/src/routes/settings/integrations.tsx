@@ -1,9 +1,16 @@
 import { createRoute } from "@tanstack/react-router";
 import { PageHeader } from "#/app/shell/app-shell";
-import { ConnectionsPage } from "#/features/connections/components/connections-page";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { connectionQueries } from "#/features/connections/queries";
 import { integrationManifests } from "#/integrations/registry";
 import { rootRoute } from "../__root";
+
+// Loaded when first shown: kept out of the app's startup code.
+const ConnectionsPage = lazyComponent(() =>
+	import("#/features/connections/components/connections-page").then(
+		(m) => m.ConnectionsPage,
+	),
+);
 
 export const integrationsRoute = createRoute({
 	getParentRoute: () => rootRoute,

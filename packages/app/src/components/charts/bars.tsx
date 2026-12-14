@@ -75,19 +75,32 @@ export function Bars({
 					);
 				})}
 			</fieldset>
-			<div className="mt-1 flex gap-0.5 text-[10px] text-muted-foreground tabular-nums">
-				{bars.map((bar, i) => (
-					<span
-						key={bar.key}
-						className={cn(
-							"min-w-0 flex-1 truncate text-center",
-							// Only the ends and the highlighted column: no crowding.
-							i !== 0 && i !== bars.length - 1 && active !== i && "invisible",
-						)}
-					>
-						{bar.label}
-					</span>
-				))}
+			{/* The ends, plus the highlighted column under its bar: full labels, never squeezed. */}
+			<div className="relative mt-1 h-3.5 text-[10px] leading-none text-muted-foreground tabular-nums">
+				{bars.map((bar, i) => {
+					const end = i === 0 || i === bars.length - 1;
+					const crowded =
+						end && active !== null && active !== i && Math.abs(active - i) < 4;
+					if (!(end || active === i) || crowded) return null;
+					const anchor =
+						i === 0
+							? { left: 0 }
+							: i === bars.length - 1
+								? { right: 0 }
+								: {
+										left: `${((i + 0.5) / bars.length) * 100}%`,
+										transform: "translateX(-50%)",
+									};
+					return (
+						<span
+							key={bar.key}
+							className="absolute top-0 whitespace-nowrap"
+							style={anchor}
+						>
+							{bar.label}
+						</span>
+					);
+				})}
 			</div>
 			<figcaption
 				id={`${id}-tip`}

@@ -1,0 +1,36 @@
+{
+	"name": "@dashboard/demo",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"description": "The app in a browser with demo data: an in-memory database, fake accounts and canned API answers. For looking at screens and end-to-end tests, never for real data.",
+	"scripts": {
+		"demo": "vite",
+		"demo:build": "vite build",
+		"e2e": "playwright test",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@dashboard/app": "*",
+		"@dashboard/core": "*",
+		"@dashboard/platform": "*",
+		"@dashboard/ui": "*",
+		"@tanstack/react-router": "1.170.46",
+		"@types/sql.js": "^1.16.1",
+		"react": "^19.2.0",
+		"react-dom": "^19.2.0",
+		"sql.js": "^1.17.0"
+	},
+	"devDependencies": {
+		"@playwright/test": "^1.66.0",
+		"@tailwindcss/vite": "^4.1.18",
+		"@types/node": "^22.10.2",
+		"@types/react": "^19.2.0",
+		"@types/react-dom": "^19.2.0",
+		"@vitejs/plugin-react": "^6.0.1",
+		"typescript": "^6.0.2",
+		"vite": "^8.3.8",
+		"vitest": "^5.1.1"
+	}
+}

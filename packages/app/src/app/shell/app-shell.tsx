@@ -18,6 +18,7 @@ import {
 import type { ComponentType, ReactNode } from "react";
 import { ContextSwitcher } from "#/features/contexts/components/context-switcher";
 import { useIsIntegrationEnabled } from "#/features/contexts/use-contexts";
+import { UpdateNotice } from "#/features/updates/components/update-notice";
 import { integrationManifests } from "#/integrations/registry";
 import { useOpenCommandPalette } from "../command-palette";
 import { SyncIndicator } from "./sync-indicator";
@@ -118,6 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 				<div className="flex items-center gap-1 md:mt-auto md:flex-col md:items-stretch">
 					<SyncIndicator />
+					<UpdateNotice />
 					<NavLink
 						to="/settings/integrations"
 						label="Integrations"

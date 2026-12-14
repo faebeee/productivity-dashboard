@@ -9,6 +9,7 @@ import { Input } from "@dashboard/ui/components/input";
 import { Switch } from "@dashboard/ui/components/switch";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useId, useSyncExternalStore } from "react";
+import { UpdateSettings } from "#/features/updates/components/update-settings";
 import {
 	preferenceQueries,
 	useRequestNotificationPermission,
@@ -179,6 +180,7 @@ export function GeneralSettings() {
 					/>
 				)}
 			/>
+			<UpdateSettings />
 			<div className="p-4 text-xs text-muted-foreground">
 				{capabilities.runsInBackground ? (
 					<>

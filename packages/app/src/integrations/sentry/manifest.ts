@@ -1,11 +1,18 @@
 import type { IntegrationManifest } from "@dashboard/core/integration";
 import { Bug, Flame } from "lucide-react";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { createWorkItemWidget } from "#/components/widget-kit/create-work-item-widget";
 import { SENTRY_ID } from "./constants";
-import { SentryErrorDetailView } from "./error-detail-view";
-import { SentryOverview } from "./overview";
 import { sentryQueries } from "./queries";
 import { sentrySetupGuide } from "./setup-guide";
+
+// Loaded when first shown: kept out of the app's startup code.
+const SentryErrorDetailView = lazyComponent(() =>
+	import("./error-detail-view").then((m) => m.SentryErrorDetailView),
+);
+const SentryOverview = lazyComponent(() =>
+	import("./overview").then((m) => m.SentryOverview),
+);
 
 export const sentryManifest: IntegrationManifest = {
 	id: SENTRY_ID,

@@ -1,11 +1,11 @@
-import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
 import { PageHeader } from "#/app/shell/app-shell";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { rootRoute } from "./__root";
 
 /** Loaded when first opened, so the app starts with less code. */
-const DailyReviewPage = lazyRouteComponent(
-	() => import("#/app/daily-review/daily-review-page"),
-	"DailyReviewPage",
+const DailyReviewPage = lazyComponent(() =>
+	import("#/app/daily-review/daily-review-page").then((m) => m.DailyReviewPage),
 );
 
 export const reviewRoute = createRoute({

@@ -10,13 +10,9 @@ import {
 import { Bell, Layers, Settings2, Sparkles } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { PageHeader } from "#/app/shell/app-shell";
-import { LlmSettings } from "#/features/ai-summary/components/llm-settings";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { connectionQueries } from "#/features/connections/queries";
-import { ContextsSettings } from "#/features/contexts/components/contexts-settings";
 import { useContexts } from "#/features/contexts/use-contexts";
-import { GeneralSettings } from "#/features/preferences/components/general-settings";
-import { IntegrationSettings } from "#/features/preferences/components/integration-settings";
-import { RulesSection } from "#/features/preferences/components/rules-section";
 import {
 	getIntegrationManifest,
 	integrationManifests,
@@ -26,6 +22,33 @@ import {
 	integrationBackends,
 } from "#/integrations/runtime-registry";
 import { rootRoute } from "../__root";
+
+// Loaded when first shown: kept out of the app's startup code.
+const LlmSettings = lazyComponent(() =>
+	import("#/features/ai-summary/components/llm-settings").then(
+		(m) => m.LlmSettings,
+	),
+);
+const ContextsSettings = lazyComponent(() =>
+	import("#/features/contexts/components/contexts-settings").then(
+		(m) => m.ContextsSettings,
+	),
+);
+const GeneralSettings = lazyComponent(() =>
+	import("#/features/preferences/components/general-settings").then(
+		(m) => m.GeneralSettings,
+	),
+);
+const IntegrationSettings = lazyComponent(() =>
+	import("#/features/preferences/components/integration-settings").then(
+		(m) => m.IntegrationSettings,
+	),
+);
+const RulesSection = lazyComponent(() =>
+	import("#/features/preferences/components/rules-section").then(
+		(m) => m.RulesSection,
+	),
+);
 
 /** Preferences: a sub-nav on the left, one small page on the right. */
 export const preferencesRoute = createRoute({

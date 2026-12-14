@@ -19,7 +19,9 @@
 		"check": "biome check && turbo run typecheck",
 		"db:generate": "npm run db:generate -w @dashboard/platform",
 		"install-app": "npm run install-app -w @dashboard/desktop --",
-		"release": "node scripts/release.mjs"
+		"release": "node scripts/release.mjs",
+		"demo": "npm run demo -w @dashboard/demo",
+		"e2e": "npm run e2e -w @dashboard/demo --"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.4.5",

@@ -1,0 +1,14 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"include": [
+		"src",
+		"e2e",
+		"vite.config.ts",
+		"playwright.config.ts",
+		"vitest.config.ts"
+	],
+	"compilerOptions": {
+		"types": ["vite/client", "node"],
+		"paths": { "#/*": ["../../packages/app/src/*"] }
+	}
+}

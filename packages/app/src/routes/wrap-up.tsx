@@ -1,11 +1,11 @@
-import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
 import { PageHeader } from "#/app/shell/app-shell";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { rootRoute } from "./__root";
 
 /** Loaded when first opened, so the app starts with less code. */
-const WrapUpPage = lazyRouteComponent(
-	() => import("#/app/wrap-up/wrap-up-page"),
-	"WrapUpPage",
+const WrapUpPage = lazyComponent(() =>
+	import("#/app/wrap-up/wrap-up-page").then((m) => m.WrapUpPage),
 );
 
 export const wrapUpRoute = createRoute({

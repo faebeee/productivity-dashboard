@@ -5,14 +5,25 @@ import {
 	PlayCircle,
 	ShieldAlert,
 } from "lucide-react";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { createWorkItemWidget } from "#/components/widget-kit/create-work-item-widget";
 import { GITHUB_ID } from "./constants";
-import { DependabotWidget } from "./dependabot-view";
-import { GitHubDetailView } from "./detail-view";
-import { GitHubOverview } from "./overview";
 import { githubQueries } from "./queries";
 import { githubSetupGuide } from "./setup-guide";
-import { WorkflowRunsWidget } from "./workflow-runs-view";
+
+// Loaded when first shown: kept out of the app's startup code.
+const DependabotWidget = lazyComponent(() =>
+	import("./dependabot-view").then((m) => m.DependabotWidget),
+);
+const GitHubDetailView = lazyComponent(() =>
+	import("./detail-view").then((m) => m.GitHubDetailView),
+);
+const GitHubOverview = lazyComponent(() =>
+	import("./overview").then((m) => m.GitHubOverview),
+);
+const WorkflowRunsWidget = lazyComponent(() =>
+	import("./workflow-runs-view").then((m) => m.WorkflowRunsWidget),
+);
 
 export const githubManifest: IntegrationManifest = {
 	id: GITHUB_ID,

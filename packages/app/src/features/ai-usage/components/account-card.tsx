@@ -225,7 +225,12 @@ function Report({ report }: { report: AiUsageReport }) {
 				}}
 			>
 				{report.periods.map((period) => (
-					<Period key={period.id} label={period.label} totals={period} />
+					<Period
+						key={period.id}
+						label={period.label}
+						totals={period}
+						hasCost={metrics.includes("cost")}
+					/>
 				))}
 			</dl>
 
@@ -239,10 +244,11 @@ function Report({ report }: { report: AiUsageReport }) {
 
 			{metric && (report.days?.length || report.models.length > 0) ? (
 				<div className="flex flex-wrap items-center justify-between gap-2">
+					{/* Without a chart, the models table below has its own caption. */}
 					<p className="text-xs font-medium text-muted-foreground">
 						{report.days?.length
-							? `Per day (UTC), last ${report.days.length}`
-							: `Per model, ${report.modelsPeriod}`}
+							? `Per day (UTC), last ${report.days.length} days`
+							: ""}
 					</p>
 					{metrics.length > 1 && (
 						<Segmented
@@ -290,30 +296,37 @@ function Report({ report }: { report: AiUsageReport }) {
 	);
 }
 
-function Period({ label, totals }: { label: string; totals: AiUsageTotals }) {
+/**
+ * One period: the cost as the headline when the account reports cost (a
+ * period without any is $0.00, e.g. today before the data arrives), else
+ * the requests; the rest on its own lines below.
+ */
+function Period({
+	label,
+	totals,
+	hasCost,
+}: {
+	label: string;
+	totals: AiUsageTotals;
+	hasCost: boolean;
+}) {
 	const tokens = tokensOf(totals);
-	// The headline is the cost when known, else the requests.
-	const headline =
-		totals.costUsd !== undefined
-			? formatUsd(totals.costUsd)
-			: formatRequests(totals.requests ?? 0);
+	const requests = totals.requests ?? 0;
 	const details = [
-		totals.costUsd !== undefined && totals.requests !== undefined
-			? `${formatRequests(totals.requests)} requests`
-			: totals.costUsd === undefined
-				? "requests"
-				: undefined,
+		hasCost ? `${formatRequests(requests)} requests` : "requests",
 		tokens !== undefined ? `${formatTokens(tokens)} tokens` : undefined,
 	].filter(Boolean);
 	return (
 		<div className="min-w-0 rounded-lg bg-muted/40 px-3 py-2">
 			<dt className="truncate text-xs text-muted-foreground">{label}</dt>
 			<dd className="font-display text-xl font-semibold tracking-tight tabular-nums">
-				{headline}
+				{hasCost ? formatUsd(totals.costUsd ?? 0) : formatRequests(requests)}
 			</dd>
-			<dd className="truncate text-xs text-muted-foreground tabular-nums">
-				{details.join(" · ")}
-			</dd>
+			{details.map((line) => (
+				<dd key={line} className="text-xs text-muted-foreground tabular-nums">
+					{line}
+				</dd>
+			))}
 		</div>
 	);
 }
@@ -381,9 +394,9 @@ function ModelTable({
 					<tr key={m.model} className="border-t">
 						<th
 							scope="row"
-							className="max-w-0 py-1.5 pr-2 text-left font-normal"
+							className="py-1.5 pr-2 text-left font-normal [overflow-wrap:anywhere]"
 						>
-							<span className="block truncate">{m.model}</span>
+							<span className="block">{m.model}</span>
 							{metric && (
 								<span
 									aria-hidden

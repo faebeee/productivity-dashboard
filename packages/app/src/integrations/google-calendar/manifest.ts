@@ -1,10 +1,21 @@
 import type { IntegrationManifest } from "@dashboard/core/integration";
 import { GOOGLE_SETUP_GUIDE } from "@dashboard/platform/oauth/google";
 import { CalendarDays } from "lucide-react";
+import { lazyComponent } from "#/components/lazy/lazy-component";
 import { GOOGLE_CALENDAR_ID, UPCOMING_DAYS } from "./constants";
-import { EventDetailView } from "./event-detail-view";
-import { GoogleCalendarOverview } from "./overview";
-import { UpcomingEventsWidget } from "./widgets/upcoming-events-widget";
+
+// Loaded when first shown: kept out of the app's startup code.
+const EventDetailView = lazyComponent(() =>
+	import("./event-detail-view").then((m) => m.EventDetailView),
+);
+const GoogleCalendarOverview = lazyComponent(() =>
+	import("./overview").then((m) => m.GoogleCalendarOverview),
+);
+const UpcomingEventsWidget = lazyComponent(() =>
+	import("./widgets/upcoming-events-widget").then(
+		(m) => m.UpcomingEventsWidget,
+	),
+);
 
 export const googleCalendarManifest: IntegrationManifest = {
 	id: GOOGLE_CALENDAR_ID,
