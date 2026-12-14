@@ -1,5 +1,9 @@
 # Productivity Dashboard
 
+![Today: headline tiles, the day as a timeline with meetings and free blocks, Up next, Working on, your list and what needs you](assets/today.png)
+
+<sub>Screenshots are from the [browser demo](#browser-demo-and-end-to-end-tests) with made-up data (hence the demo's notification button at the bottom right). Each feature section below has its own.</sub>
+
 A personal, local-first **desktop app** that brings work from **GitHub**, **Jira Cloud**, **Gmail**, **Google Calendar**, **Outlook** (mail and calendar, Microsoft 365 or personal), **Sentry**, **Vercel** and **Crewmeister** (time tracking) onto one customizable page, plus a unified **My Work** widget. Each source also has its own overview page in the sidebar, with headline numbers, breakdowns and full lists. The **Urgent** view (in the sidebar with a live count, also available as a widget) shows only what needs you soon:
 
 | Source | Urgent when… |
@@ -13,7 +17,15 @@ A personal, local-first **desktop app** that brings work from **GitHub**, **Jira
 
 Defaults are in `DEFAULT_ATTENTION_RULES` (`packages/core/src/attention.ts`) and can be changed in **Preferences → Rules**; each integration's rules are in its `attention.ts`.
 
+![Urgent: items grouped into Right now, Today and When you can, each with the reason it is urgent](assets/urgent.png)
+
 Built with Tauri 2 (Rust shell), React, TanStack Router + Query, Tailwind v4, shadcn/ui, Drizzle + SQLite, in an npm workspaces + Turborepo monorepo.
+
+## Download
+
+Get the latest version from [GitHub Releases](https://github.com/faebeee/productivity-dashboard/releases/latest): the `aarch64` DMG for Apple silicon, `x64` for Intel Macs. The app isn't notarized by Apple, so macOS blocks the first launch: right-click the app → **Open**, or run `xattr -dr com.apple.quarantine "/Applications/Productivity Dashboard.app"` once. Later versions are offered in the app (see [Releases and updates](#releases-and-updates)).
+
+Release builds come without built-in OAuth apps unless the repository has them as secrets; enter your own on the Integrations page ([Setting up the OAuth apps](#setting-up-the-oauth-apps)). To build it yourself, see Quick start.
 
 ## Quick start
 
@@ -24,7 +36,7 @@ npm install
 npm run dev        # starts Vite on 127.0.0.1:3100 and opens the app window
 ```
 
-Then open **Integrations**, enter the OAuth client for each provider, and click **Connect**. Login happens in your normal browser. There is no `.env` file.
+Then open **Integrations**, enter the OAuth client for each provider, and click **Connect**. Login happens in your normal browser. A `.env` file is optional (built-in OAuth apps, below). To look around without any accounts, run `npm run demo` instead ([Browser demo](#browser-demo-and-end-to-end-tests)).
 
 `npm run build` builds everything; the installers land under `apps/desktop/src-tauri/target/release/bundle/`.
 
@@ -80,6 +92,8 @@ A new context can copy the settings of an existing one. Your setup from before c
 ## Daily review
 
 **Daily review** (sidebar, right after Today) prepares your standup:
+
+![Daily review: a timeline of what you did, with Today, Blockers, Notes and the standup text beside it](assets/daily-review.png)
 
 - **What you did:** a timeline by day and time, since your last workday (Friday on Mondays) or for the last 24 hours. It covers commits you pushed to any branch, merged, opened and reviewed PRs, resolved and worked-on issues, meetings, sent mail, and items you ticked off on Today.
 - **Today:** your open Today items and today's meetings.
@@ -143,6 +157,8 @@ Everything is computed on your computer from the same data as the Daily review: 
 | Ollama Cloud | Requests, tokens and their value per day and model, last 30 days, and the plan's credits left (or session and weekly limits on legacy plans). Ollama allows 10 usage requests a minute; each refresh makes 2. | An API key from ollama.com. Local Ollama has no usage to read. |
 | GitHub Copilot | Premium requests this month and today, per model, and how many the plan included and what was billed. A model with a multiplier counts more than once per request. | A **classic** personal access token with the `user` scope: GitHub's billing API doesn't take fine-grained tokens. Only for a Copilot plan you pay for yourself: a seat from an organization is billed to it. |
 
+![AI usage: one card each for an Ollama Cloud, a Claude and a GitHub Copilot account, with cost per period, credits left, a daily chart and models](assets/ai-usage.png)
+
 Usage refreshes every 15 minutes while shown, or with the refresh button on a card. Nothing about it is stored except the accounts (name, provider and encrypted key). Adapters implement `AiUsageProviderDefinition` (`packages/core/src/ai-usage.ts`) in `packages/app/src/ai-usage/providers/` and are listed in `packages/app/src/ai-usage/registry.ts`.
 
 ## Digest
@@ -154,6 +170,8 @@ A notification sums it up at fixed times (12:00 and 16:00 by default; up to four
 ## Live
 
 **Live** (sidebar) is a stream of what is happening across your tools, newest on top: new mail, ticket and pull request updates, review requests, errors, security alerts, and what you did yourself (commits, merges, reviews, resolved tickets, sent mail). It covers the last 3 days, grouped by day.
+
+![Live: a stream of review requests, mail, ticket and pull request updates and commits, grouped by day](assets/live.png)
 
 - **Live updates:** the page checks for news every minute while it's open (API responses are cached for about 2 minutes, so news can take up to ~3 minutes). Entries that arrive while you watch slide in on top with a dot. *Pause* stops checking, *Refresh* fetches right away.
 - **Clearing:** the × on a row clears that entry, *Clear all* clears everything shown; both offer *Undo* for 10 seconds. An entry is one change of an item, so when a cleared ticket or PR changes again, it comes back as a new entry.
@@ -169,6 +187,8 @@ A notification sums it up at fixed times (12:00 and 16:00 by default; up to four
 | Gmail, Outlook | conversations from the last 14 days where your message is still the last one after 2+ days |
 | Jira | issues you reported that are still open and unassigned |
 | Google Calendar, Outlook Calendar | meetings you organize in the next 7 days with invitees who haven't replied |
+
+![Waiting: PRs without a review, emails without a reply, unassigned issues and meeting prep with related items](assets/waiting.png)
 
 **Meeting prep:** for your next 3 meetings with other people in the next 24 hours (all-day events skipped), it shows related items from the last 14 days (*Meeting prep looks back*, in Preferences → Rules): mail with the attendees (Gmail, Outlook), Jira issues with the ticket keys or distinctive title words of the meeting, and your GitHub PRs mentioning those keys. Integrations contribute through `getWaitingItems` and `getRelatedItems` (which gets the attendees, keys and keywords and uses what it can search by); defaults are in `DEFAULT_WAITING_RULES` (`packages/core/src/waiting.ts`) and can be changed in **Preferences → Rules**.
 
@@ -298,7 +318,7 @@ What's faked:
 - **Desktop:** notifications appear in a panel at the bottom right (*Demo · N notifications*), where their buttons and clicks work as in the app. An update to 9.9.0 is always available, and installing it reloads the page.
 - **Not faked:** signing in (refused), the dashboard's per-source widgets (they say there's no demo data) and the integrations' own settings.
 
-`npm run e2e` runs the Playwright tests in `apps/demo/e2e/` against the demo: every page loads without errors, notifications, Today capture, ⌘K, AI usage accounts, updates and the code that loads on first use. The first run needs Chromium: `npx playwright install chromium` in `apps/demo`. Pass Playwright options after `--`, e.g. `npm run e2e -- --ui` or `npm run e2e -- today`. `SCREENS=1 npm run e2e -- screens` saves light and dark screenshots of the main pages to `apps/demo/screens/`.
+`npm run e2e` runs the Playwright tests in `apps/demo/e2e/` against the demo: every page loads without errors, notifications, Today capture, ⌘K, AI usage accounts, updates and the code that loads on first use. The first run needs Chromium: `npx playwright install chromium` in `apps/demo`. Pass Playwright options after `--`, e.g. `npm run e2e -- --ui` or `npm run e2e -- today`. `SCREENS=1 npm run e2e -- screens` saves light and dark screenshots of the main pages to `apps/demo/screens/` (not committed). The README's images are in `assets/`; to refresh one, copy the new screenshot over it, keeping the file name.
 
 How it fits together: `apps/demo/src/host/` implements the same `Host` port as the desktop app (sql.js driver, fetch with fixtures, a token vault that refuses, the notification panel), and a Vite plugin in `apps/demo/vite.config.ts` swaps the integration registry for the fixture one. The app itself has no demo code.
 
