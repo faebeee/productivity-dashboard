@@ -6,7 +6,9 @@ import {
 	stringListSetting,
 } from "@dashboard/core/integration";
 import { recentReleaseQuery } from "@dashboard/core/release";
+import { readPages } from "../shared/paginate";
 import { createJiraApi } from "./api/client";
+import type { JiraIssue } from "./api/schemas";
 import { issuesToAttention, overdueReleasesToAttention } from "./attention";
 import { DEFAULT_RELEASE_STATUSES, JIRA_ID } from "./constants";
 import { INSIGHTS_PAGE_SIZE, insightJql, issueActivity } from "./insights";
@@ -75,8 +77,17 @@ export const jiraBackend: IntegrationBackend = {
 	async getActivity(ctx, { from, to }) {
 		const site = readJiraSite(ctx.meta);
 		const api = createJiraApi(ctx.connection);
-		const search = async (jql: string) =>
-			(await api.searchIssues(site.cloudId, jql, INSIGHTS_PAGE_SIZE)).issues;
+		// Several pages for long periods (Trends); one is the usual case.
+		const search = (jql: string) =>
+			readPages<JiraIssue, string | null>(null, async (token) => {
+				const { issues, nextPageToken } = await api.searchIssues(
+					site.cloudId,
+					jql,
+					INSIGHTS_PAGE_SIZE,
+					token ?? undefined,
+				);
+				return { items: issues, next: nextPageToken };
+			});
 		const [resolved, workedOn] = await Promise.all([
 			search(insightJql.resolved(from, to)),
 			// updatedBy() can be unavailable on some sites: resolved still counts.

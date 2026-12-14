@@ -1,7 +1,12 @@
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { PageHeader } from "#/app/shell/app-shell";
-import { StreamPage } from "#/app/stream/stream-page";
 import { rootRoute } from "./__root";
+
+/** Loaded when first opened, so the app starts with less code. */
+const StreamPage = lazyRouteComponent(
+	() => import("#/app/stream/stream-page"),
+	"StreamPage",
+);
 
 export const streamRoute = createRoute({
 	getParentRoute: () => rootRoute,

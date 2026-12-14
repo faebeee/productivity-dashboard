@@ -1,7 +1,7 @@
 import type { WidgetDefinition } from "@dashboard/core/widget";
 import { workScopeSchema } from "@dashboard/core/work-scope";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
 import { z } from "zod";
 import {
@@ -12,9 +12,14 @@ import {
 import { PageHeader } from "#/app/shell/app-shell";
 import { connectionQueries } from "#/features/connections/queries";
 import { useIsIntegrationEnabled } from "#/features/contexts/use-contexts";
-import { DashboardPage } from "#/features/dashboard/components/dashboard-page";
 import { layoutQueries } from "#/features/dashboard/queries";
 import { rootRoute } from "./__root";
+
+/** Loaded when first opened, so the app starts with less code. */
+const DashboardPage = lazyRouteComponent(
+	() => import("#/features/dashboard/components/dashboard-page"),
+	"DashboardPage",
+);
 
 const searchSchema = z.object({
 	// Optional so the default ("all") keeps a clean URL; invalid values are dropped.

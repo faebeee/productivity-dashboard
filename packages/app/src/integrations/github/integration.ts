@@ -5,6 +5,7 @@ import {
 	rulesOf,
 	stringListSetting,
 } from "@dashboard/core/integration";
+import { readPages } from "../shared/paginate";
 import { createGitHubApi } from "./api/client";
 import {
 	criticalAlertsToAttention,
@@ -125,8 +126,15 @@ export const githubBackend: IntegrationBackend = {
 
 	async getActivity(ctx, { from, to }) {
 		const api = githubApi(ctx);
-		const search = async (q: string) =>
-			(await api.searchIssues(q, INSIGHTS_PAGE_SIZE)).items;
+		// Several pages for long periods (Trends); one is the usual case.
+		const search = (q: string) =>
+			readPages(1, async (page) => {
+				const { items } = await api.searchIssues(q, INSIGHTS_PAGE_SIZE, page);
+				return {
+					items,
+					next: items.length === INSIGHTS_PAGE_SIZE ? page + 1 : undefined,
+				};
+			});
 		const [merged, opened, reviewed, commits] = await Promise.all([
 			search(insightQueries.merged(from, to)),
 			search(insightQueries.opened(from, to)),

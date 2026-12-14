@@ -1,22 +1,24 @@
 import type { AttentionItem } from "@dashboard/core/attention";
 import { getHost } from "@dashboard/platform/host";
-import {
-	contextStorageKey,
-	minutesOfDay,
-	preferences,
-} from "@dashboard/platform/preferences";
+import { minutesOfDay, preferences } from "@dashboard/platform/preferences";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useSources } from "#/components/source-kit/source-context";
 import { selectAlerts } from "#/features/attention/alerts";
-import { useAttention } from "#/features/attention/queries";
+import { useAttention, useDismissItem } from "#/features/attention/queries";
 import {
 	briefingSummary,
 	buildBriefing,
 	workdayOn,
 } from "#/features/today/briefing";
-import { todayQueries } from "#/features/today/queries";
+import { todayQueries, useSetTodayDone } from "#/features/today/queries";
+import { readMark, useMarksReady, writeMark } from "#/lib/day-marks";
 import { localDayKey } from "#/lib/time";
+import { DIGEST_READ_MARK } from "../digest/digest";
+import {
+	handleNotificationAction,
+	URGENT_BUTTONS,
+} from "./notification-actions";
 import { PlanningNotifications } from "./planning-notifications";
 
 /** Persisted so restarting the app doesn't repeat notifications. */
@@ -37,10 +39,34 @@ export function DesktopSync() {
 	const prefs = useSyncExternalStore(preferences.subscribe, preferences.get);
 	const { notifications } = prefs;
 	const agenda = useQuery(todayQueries.agenda());
+	// Which alerts and briefings were sent is in the marks: wait for them.
+	const ready = useMarksReady();
+	const dismiss = useDismissItem();
+	const setTodayDone = useSetTodayDone();
+
+	// Buttons on notifications (Snooze, Done, Mark as read). The latest
+	// urgent items and mutations are read through a ref, so one listener lasts.
+	const latest = useRef({ items: data?.items ?? [], dismiss, setTodayDone });
+	latest.current = { items: data?.items ?? [], dismiss, setTodayDone };
+	useEffect(
+		() =>
+			getHost().desktop.onNotificationAction((action) => {
+				const { items, dismiss, setTodayDone } = latest.current;
+				handleNotificationAction(action, {
+					findUrgent: (id) => items.find((item) => item.id === id),
+					dismiss: (item, until) => dismiss.mutate({ item, until }),
+					setTodayDone: (id) => setTodayDone.mutate({ id, done: true }),
+					markDigestRead: (until) => writeMark(DIGEST_READ_MARK, String(until)),
+					now: new Date(),
+					workdayStart: minutesOfDay(preferences.get().workdayStart),
+				});
+			}),
+		[],
+	);
 
 	// Morning briefing: once a day, the first time we have data during work hours.
 	useEffect(() => {
-		if (!data || !agenda.data) return;
+		if (!data || !agenda.data || !ready) return;
 		if (!notifications || !prefs.morningBriefing) return;
 		const now = new Date();
 		const workday = workdayOn(
@@ -50,16 +76,16 @@ export function DesktopSync() {
 		);
 		if (now < workday.start || now >= workday.end) return;
 		const today = localDayKey(now.getTime());
-		if (readKey(BRIEFING_KEY) === today) return;
-		writeKey(BRIEFING_KEY, today);
+		if (readMark(BRIEFING_KEY, { global: true }) === today) return;
+		writeMark(BRIEFING_KEY, today, { global: true });
 
 		const summary = briefingSummary(
 			buildBriefing(agenda.data.items, data.items, workday, now),
 		);
 		getHost()
-			.desktop.notify({ title: "Your day", body: summary })
+			.desktop.notify({ title: "Your day", body: summary, open: "/today" })
 			.catch((cause) => console.error("Notification failed", cause));
-	}, [data, agenda.data, notifications, prefs]);
+	}, [data, agenda.data, notifications, prefs, ready]);
 
 	useEffect(() => {
 		if (!data) return;
@@ -80,6 +106,7 @@ export function DesktopSync() {
 			})
 			.catch((cause) => console.error("Could not update the tray", cause));
 
+		if (!ready) return;
 		const { alerts, seen } = selectAlerts(items, loadSeen());
 		saveSeen(seen);
 		if (!notifications || alerts.length === 0) return;
@@ -90,6 +117,7 @@ export function DesktopSync() {
 						{
 							title: `${alerts.length} things need your attention`,
 							body: alerts.map((a) => a.title).join(" · "),
+							open: "/urgent",
 						},
 					]
 				: alerts.map((item) => ({
@@ -97,49 +125,35 @@ export function DesktopSync() {
 						body: [nameOf(item), item.label, item.context]
 							.filter(Boolean)
 							.join(" · "),
+						open: "/urgent",
+						actions: URGENT_BUTTONS,
+						data: { itemId: item.id },
 					}));
 		for (const notification of toSend) {
 			desktop
 				.notify(notification)
 				.catch((cause) => console.error("Notification failed", cause));
 		}
-	}, [data, sources, notifications]);
+	}, [data, sources, notifications, ready]);
 
 	return <PlanningNotifications />;
 }
 
 function loadSeen(): Set<string> | null {
+	const raw = readMark(SEEN_KEY);
+	if (raw === null) return null;
 	try {
-		const raw = localStorage.getItem(contextStorageKey(SEEN_KEY));
-		return raw ? new Set(JSON.parse(raw) as string[]) : null;
+		const parsed: unknown = JSON.parse(raw);
+		return Array.isArray(parsed)
+			? new Set(parsed.filter((k): k is string => typeof k === "string"))
+			: null;
 	} catch {
 		return null;
 	}
 }
 
 function saveSeen(seen: Set<string>) {
-	try {
-		localStorage.setItem(
-			contextStorageKey(SEEN_KEY),
-			JSON.stringify([...seen]),
-		);
-	} catch {
-		// best effort
-	}
-}
-
-function readKey(key: string): string | null {
-	try {
-		return localStorage.getItem(key);
-	} catch {
-		return null;
-	}
-}
-
-function writeKey(key: string, value: string) {
-	try {
-		localStorage.setItem(key, value);
-	} catch {
-		// best effort
-	}
+	const value = JSON.stringify([...seen]);
+	// Runs every minute: only write what changed.
+	if (readMark(SEEN_KEY) !== value) writeMark(SEEN_KEY, value);
 }

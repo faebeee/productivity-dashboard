@@ -129,9 +129,9 @@ They use the same provider and the same storage: a stored result is shown while 
 
 ## Trends
 
-**Trends** (sidebar, `/trends`) compares your weeks: PRs merged, reviews, issues resolved, commits, meeting time, focus time, Today items done and emails sent, over the last 4, 8 or 12 weeks. Each card shows last week against the average of the weeks before (neutral arrows: more meetings or mail isn't better or worse by itself), with a column per week. The running week is drawn dashed and left out of the comparison. *Table* shows every number.
+**Trends** (sidebar, `/trends`) compares your weeks: PRs merged, reviews, issues resolved, commits, meeting time, focus time and Today items done, over the last 4, 8 or 12 weeks. Each card shows last week against the average of the weeks before (neutral arrows: more meetings isn't better or worse by itself), with a column per week. The running week is drawn dashed and left out of the comparison. *Table* shows every number.
 
-Everything is computed on your computer from the same data as the Daily review: one activity request per source for the whole period and the calendars' events (only events know their length). Search results are one page of 100 per kind and source; when one fills up, the page says that counts may be low. GitHub keeps commit events for 90 days (300 events at most). The numbers are in `packages/app/src/app/trends/period-stats.ts`.
+Everything is computed on your computer from the same data as the Daily review: one activity request per source for the whole period and the calendars' events (only events know their length). GitHub and Jira searches read up to 5 pages of 100 per kind (usually one); when a kind reaches 500, the page says that counts may be low. GitHub keeps commit events for 90 days (300 events at most). Sent mail isn't shown: the mail sources report one short page of messages, not a count. The numbers are in `packages/app/src/app/trends/period-stats.ts`.
 
 ## Digest
 
@@ -238,6 +238,7 @@ Themes are token overrides in `packages/ui/src/themes.css` (`:root[data-theme="�
 - **Menu bar:** an icon with the urgent count. Its menu lists the urgent items (click to open), plus *Open Urgent*, *Open Dashboard* and *Quit*. The same count shows on the **Dock badge**.
 - **Background:** closing the window keeps the app running, so the count and notifications stay live. Click the Dock or menu-bar icon to bring the window back; quit with ⌘Q or from the menu bar. Launching the app a second time focuses the running one.
 - **Notifications** when something becomes urgent: once per item, and again if it escalates (e.g. a meeting moving to "starts in 10 min"). More than 3 at once arrive as one summary. Toggle them in **Preferences**.
+- **Clicking a notification** opens its page in the app: Urgent, Today, Wrap up or Digest. Buttons act without opening the app: **Snooze 1 hour** and **Done** on an urgent item, **Mark done** on a time box, **Mark as read** on the digest (up to when it was sent). On macOS, two or more buttons sit in the notification's *Options* menu. Only in-app pages can be opened from a notification (`apps/desktop/src/host/notifications.ts`); the buttons are handled in `packages/app/src/app/desktop/notification-actions.ts`.
 - **Open at login**: toggle in **Preferences**.
 - **⌘K / Ctrl+K** searches pages, urgent items, My Work, Waiting and releases, and runs actions: add a note to Today (time-boxed with `@14:00 45m`), *Up next* suggestions, *Join* the meeting that's on or starts within 15 minutes, snooze everything urgent (or one source) for an hour or until tomorrow, follow up on the oldest thing you're waiting for, and, while you type, tick off items on your list.
 - The window remembers its size and position. On macOS, content runs under a transparent title bar.
@@ -248,7 +249,7 @@ Code: native parts are in `apps/desktop/src-tauri/src/desktop.rs`, the `Host.des
 
 | What | Where |
 |---|---|
-| SQLite DB (connected accounts without their tokens, OAuth clients, LLM API keys, AI results: summaries, reports, briefings, triage; layout, Today list, cleared Live entries, cached API responses) | App config dir, e.g. `~/Library/Application Support/local.productivity-dashboard/dashboard.db` |
+| SQLite DB (connected accounts without their tokens, OAuth clients, LLM API keys, AI results: summaries, reports, briefings, triage; layout, Today list and time boxes, cleared Live entries, cached API responses, and marks: when you last wrapped up, read or got the digest, and which reminders and alerts were sent) | App config dir, e.g. `~/Library/Application Support/local.productivity-dashboard/dashboard.db` |
 | OAuth tokens (token vault, AES-256-GCM) | `token-vault` in the same directory, readable by the native process only |
 | Key that encrypts client secrets, LLM API keys and the cache (`token-encryption-key`), and the token vault's key (`token-vault-key`, never handed to the webview) | OS credential store (macOS Keychain, Windows Credential Manager, Linux Secret Service) |
 
@@ -283,6 +284,7 @@ Run from the repo root; Turborepo runs each task in every workspace that has it,
 | `npm run dev:landing` | The landing page (`apps/landing`) on 127.0.0.1:3200; `npm run build -w @dashboard/landing` writes a static site to `apps/landing/dist` |
 | `npm run dev:ui -w @dashboard/desktop` / `build:ui` | The desktop's Vite only (used by Tauri; it needs the Tauri runtime to work) |
 | `npm run install-app` | Install the desktop app into `/Applications` (macOS; see Quick start) |
+| `npm run release -- <patch\|minor\|major\|X.Y.Z>` | Bumps the version in all six files that carry it (both `package.json`s, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `package-lock.json`), runs `check` and `test`, commits everything as `X.Y.Z` and tags `vX.Y.Z`. `--notes <file>` adds the changelog to the commit, `--dry-run` only shows what would change, `--no-checks` skips the checks. It never pushes. |
 | `npm test` | Vitest unit tests in every workspace (`cd apps/desktop/src-tauri && cargo test` for the Rust side) |
 | `npm run typecheck` | `tsc --noEmit` in every workspace |
 | `npm run check` | Biome lint/format check + typecheck |

@@ -36,6 +36,10 @@ import {
 	type LlmCredentialRepository,
 } from "./repositories/llm-credential-repository";
 import {
+	createDrizzleMarkRepository,
+	type MarkRepository,
+} from "./repositories/mark-repository";
+import {
 	createDrizzleOAuthClientRepository,
 	type OAuthClientRepository,
 	withBuiltInOAuthClients,
@@ -85,6 +89,8 @@ export interface Services {
 	aiSummaries: AiSummaryRepository;
 	/** Entries cleared from the Live stream. */
 	streamDismissals: StreamDismissalRepository;
+	/** Wrap-up, digest and reminder marks. */
+	marks: MarkRepository;
 	/** API response cache: expire on manual refresh, clear on (dis)connect. */
 	httpCache: HttpCache;
 	/** Holds the OAuth tokens; this code only ever names a connection. */
@@ -229,6 +235,7 @@ export async function createServices(host: Host): Promise<Services> {
 		llmCredentials: createDrizzleLlmCredentialRepository(db, cipher),
 		aiSummaries,
 		streamDismissals,
+		marks: createDrizzleMarkRepository(db),
 		httpCache,
 		tokenVault,
 		connectionContext,

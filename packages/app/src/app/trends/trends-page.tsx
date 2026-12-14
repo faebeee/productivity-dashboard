@@ -46,7 +46,7 @@ const METRICS: Metric[] = [
 		format: hours,
 	},
 	{ key: "today", label: "Today items done", value: (s) => s.todayDone },
-	{ key: "mail", label: "Emails sent", value: (s) => s.emailsSent },
+	// No "emails sent": mail sources report one short page, not a count.
 ];
 
 const SPANS = [4, 8, 12] as const;
@@ -123,15 +123,16 @@ export function TrendsPage() {
 			{capped && (
 				<p className="flex items-center gap-2 text-xs text-muted-foreground">
 					<Info className="size-3.5" />
-					Some counts reached a source's limit of {ACTIVITY_PAGE_LIMIT} per
-					request, so they may be low. A shorter period gives exact numbers.
+					Some counts reached a source's limit of {ACTIVITY_PAGE_LIMIT} results
+					for the period, so they may be low. A shorter period gives exact
+					numbers.
 				</p>
 			)}
 
 			{view === "table" && trends ? (
 				<TrendsTable trends={trends} />
 			) : (
-				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
 					{METRICS.map((metric) => (
 						<MetricCard key={metric.key} metric={metric} trends={trends} />
 					))}

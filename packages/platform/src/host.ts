@@ -61,6 +61,27 @@ export interface UrgentSummary {
 
 export type NotificationPermission = "granted" | "denied" | "default";
 
+/** A desktop notification. */
+export interface DesktopNotification {
+	title: string;
+	body: string;
+	/** In-app path shown when the notification itself is clicked ("/digest"). */
+	open?: string;
+	/**
+	 * Buttons. A press is reported to `onNotificationAction` listeners with
+	 * the action id and `data`; the shell may show them in a menu.
+	 */
+	actions?: { id: string; title: string }[];
+	/** Handed back with an action, e.g. which item a "Snooze" is about. */
+	data?: Record<string, string>;
+}
+
+/** A button pressed on a notification. */
+export interface NotificationAction {
+	actionId: string;
+	data: Record<string, string>;
+}
+
 /** What a shell can do. Shared UI adapts its wording and hides what's missing. */
 export interface ShellCapabilities {
 	/** "Open at login" can be toggled. */
@@ -77,7 +98,15 @@ export interface DesktopShell {
 	notificationPermission(): Promise<NotificationPermission>;
 	/** Asks the OS once; resolves with the resulting permission. */
 	requestNotificationPermission(): Promise<NotificationPermission>;
-	notify(notification: { title: string; body: string }): Promise<void>;
+	notify(notification: DesktopNotification): Promise<void>;
+	/**
+	 * Calls `handler` when a notification's button is pressed. A click on
+	 * the notification itself is handled by the shell (it opens `open`).
+	 * Returns a function that stops listening.
+	 */
+	onNotificationAction(
+		handler: (action: NotificationAction) => void,
+	): () => void;
 	getLaunchAtLogin(): Promise<boolean>;
 	setLaunchAtLogin(enabled: boolean): Promise<void>;
 	/** Brings the (possibly hidden) main window to the front. */

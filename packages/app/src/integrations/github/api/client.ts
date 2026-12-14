@@ -59,12 +59,14 @@ export function createGitHubApi(connection: string, fetch?: FetchFn) {
 	return {
 		viewer: () => http.get("/user", githubUserSchema),
 
-		searchIssues: (q: string, perPage = SEARCH_PAGE_SIZE) =>
+		searchIssues: (q: string, perPage = SEARCH_PAGE_SIZE, page = 1) =>
 			http.get("/search/issues", githubSearchResponseSchema, {
 				q,
 				sort: "updated",
 				order: "desc",
 				per_page: perPage,
+				// Left out on the first page, so its cache entry stays the same.
+				...(page > 1 ? { page } : {}),
 			}),
 
 		/** Repositories you can access, most recently pushed first. */

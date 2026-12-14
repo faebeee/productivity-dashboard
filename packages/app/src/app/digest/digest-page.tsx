@@ -10,7 +10,7 @@ import { SourceErrors } from "#/components/widget-kit/source-errors";
 import { WorkItemList } from "#/components/work-item/work-item-list";
 import { useAttention } from "#/features/attention/queries";
 import { feedQueries } from "#/features/feed/queries";
-import { useMark, writeMark } from "#/lib/day-marks";
+import { useMark, useMarksReady, writeMark } from "#/lib/day-marks";
 import { formatRelative } from "#/lib/time";
 import { Card } from "../daily-review/review-card";
 import {
@@ -31,15 +31,17 @@ export function DigestPage() {
 	const sources = useSources();
 	const prefs = useSyncExternalStore(preferences.subscribe, preferences.get);
 	const readMark = useMark(DIGEST_READ_MARK);
+	// Until the marks load, "since you last read it" isn't known yet.
+	const ready = useMarksReady();
 	const now = Date.now();
 	const since = readMark ? Number(readMark) : now - DIGEST_DEFAULT_LOOKBACK_MS;
 
 	const items = useMemo(
 		() =>
-			feed.data
+			feed.data && ready
 				? digestItems(feed.data.items, urgent.data?.items ?? [], since, now)
 				: [],
-		[feed.data, urgent.data, since, now],
+		[feed.data, urgent.data, since, now, ready],
 	);
 	const bySource = useMemo(() => {
 		const groups = new Map<string, typeof items>();
@@ -77,12 +79,15 @@ export function DigestPage() {
 
 			<QueryState
 				query={feed}
-				isEmpty={() => items.length === 0}
+				isEmpty={() => ready && items.length === 0}
 				emptyMessage="Nothing new that can wait. Urgent things are under Urgent."
 			>
 				{({ errors }) => (
 					<div className="space-y-4">
 						<SourceErrors errors={errors} />
+						{!ready && (
+							<p className="text-sm text-muted-foreground">Loading…</p>
+						)}
 						<div className="grid items-start gap-4 xl:grid-cols-2">
 							{bySource.map(([source, sourceItems]) => (
 								<Card

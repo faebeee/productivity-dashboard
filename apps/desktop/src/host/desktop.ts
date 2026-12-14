@@ -1,4 +1,8 @@
-import type { DesktopShell, UrgentSummary } from "@dashboard/platform/host";
+import type {
+	DesktopShell,
+	NotificationAction,
+	UrgentSummary,
+} from "@dashboard/platform/host";
 import { invoke } from "@tauri-apps/api/core";
 import { Menu } from "@tauri-apps/api/menu";
 import { TrayIcon } from "@tauri-apps/api/tray";
@@ -11,9 +15,12 @@ import {
 } from "@tauri-apps/plugin-global-shortcut";
 import {
 	isPermissionGranted,
+	onAction,
+	registerActionTypes,
 	requestPermission,
 	sendNotification,
 } from "@tauri-apps/plugin-notification";
+import { actionTypeId, notificationExtra, routeAction } from "./notifications";
 
 /** Created in src-tauri/src/desktop.rs. */
 const TRAY_ID = "main";
@@ -40,6 +47,23 @@ export function createTauriDesktopShell({
 	};
 	// Rebuilding a native menu is comparatively expensive: skip no-op updates.
 	let lastSummary = "";
+
+	const actionHandlers = new Set<(action: NotificationAction) => void>();
+	const actionTypes = new Set<string>();
+	// The plugin only reports clicks (and shows buttons) for notifications
+	// sent while a listener exists, so it's set up before the first one.
+	let listening: Promise<unknown> | undefined;
+	const listen = () => {
+		listening ??= onAction((event) => {
+			const route = routeAction(event);
+			if (route.type === "open") void openPage(route.path);
+			else for (const handler of actionHandlers) handler(route.action);
+		}).catch((cause) => {
+			listening = undefined;
+			console.error("Could not listen to notification clicks", cause);
+		});
+		return listening;
+	};
 
 	return {
 		capabilities: {
@@ -108,8 +132,28 @@ export function createTauriDesktopShell({
 			return requestPermission();
 		},
 
-		async notify({ title, body }) {
-			if (await isPermissionGranted()) sendNotification({ title, body });
+		async notify(notification) {
+			if (!(await isPermissionGranted())) return;
+			await listen();
+			const typeId = actionTypeId(notification.actions);
+			if (typeId && notification.actions && !actionTypes.has(typeId)) {
+				await registerActionTypes([
+					{ id: typeId, actions: notification.actions },
+				]);
+				actionTypes.add(typeId);
+			}
+			sendNotification({
+				title: notification.title,
+				body: notification.body,
+				actionTypeId: typeId,
+				extra: { ...notificationExtra(notification) },
+			});
+		},
+
+		onNotificationAction(handler) {
+			actionHandlers.add(handler);
+			void listen();
+			return () => actionHandlers.delete(handler);
 		},
 
 		getLaunchAtLogin: () => isEnabled(),

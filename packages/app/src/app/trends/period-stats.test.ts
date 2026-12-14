@@ -95,11 +95,15 @@ describe("periodStats", () => {
 });
 
 describe("activityCapped", () => {
-	it("is true when one source returned a full page of one kind", () => {
-		const many = Array.from({ length: 100 }, () =>
+	it("is true when one source returned all pages of one kind", () => {
+		const many = Array.from({ length: 500 }, () =>
 			activity("pr_reviewed", at(5, 10)),
 		);
 		expect(activityCapped(many)).toBe(true);
 		expect(activityCapped(many.slice(1))).toBe(false);
+		const mail = Array.from({ length: 500 }, () =>
+			activity("email_sent", at(5, 10)),
+		);
+		expect(activityCapped(mail)).toBe(false);
 	});
 });

@@ -3,6 +3,7 @@ import type { ActivityItem, ActivityKind } from "@dashboard/core/insights";
 import type { TodayItem } from "@dashboard/core/today";
 import { workdayOn } from "#/features/today/briefing";
 import { freeBlocks } from "#/features/today/free-time";
+import { INSIGHTS_MAX_PAGES } from "#/integrations/shared/paginate";
 
 /** Numbers for one period (a week): what you did and where your time went. */
 export interface PeriodStats {
@@ -114,14 +115,22 @@ export function periodStats(input: PeriodInput): PeriodStats {
 	return stats;
 }
 
-/** Search results per source and kind are capped at this many (one page). */
-export const ACTIVITY_PAGE_LIMIT = 100;
+/**
+ * Search results per source and kind are capped at this many (pages of
+ * 100, see integrations/shared/paginate).
+ */
+export const ACTIVITY_PAGE_LIMIT = 100 * INSIGHTS_MAX_PAGES;
 
-/** Pure: whether some source hit its page limit, so counts may be low. */
+/**
+ * Pure: whether some source hit its limit, so counts may be low. Commits
+ * (GitHub keeps 300 events), meetings (from the calendars) and sent mail
+ * (one short page, not shown in Trends) have limits of their own.
+ */
 export function activityCapped(activity: readonly ActivityItem[]): boolean {
 	const counts = new Map<string, number>();
 	for (const a of activity) {
-		if (a.kind === "commit" || a.kind === "meeting") continue;
+		if (a.kind === "commit" || a.kind === "meeting" || a.kind === "email_sent")
+			continue;
 		const key = `${a.source}|${a.kind}`;
 		counts.set(key, (counts.get(key) ?? 0) + 1);
 	}

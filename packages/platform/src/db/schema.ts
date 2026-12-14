@@ -117,3 +117,13 @@ export const streamDismissals = sqliteTable("stream_dismissals", {
 	eventId: text("event_id").primaryKey(),
 	dismissedAt: integer("dismissed_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+/**
+ * Small "last done" marks (wrap-up finished, last digest, reminders sent),
+ * keyed by name and context (see app/lib/day-marks). No content.
+ */
+export const marks = sqliteTable("marks", {
+	key: text("key").primaryKey(),
+	value: text("value").notNull(),
+	updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+});

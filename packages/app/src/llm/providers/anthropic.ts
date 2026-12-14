@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import type { BetaMessage } from "@anthropic-ai/sdk/resources/beta/messages";
 import type { LlmProviderDefinition } from "@dashboard/core/llm";
 import { failureForStatus, llmFailure, requireKey } from "../failures";
 
@@ -18,6 +18,8 @@ export const anthropicProvider: LlmProviderDefinition = {
 	},
 	defaultModel: "claude-opus-5-5",
 	async complete({ system, prompt, model, signal, schema }, { apiKey, fetch }) {
+		// Loaded on first use: the SDK is most of the app's code otherwise.
+		const { default: Anthropic } = await import("@anthropic-ai/sdk");
 		const client = new Anthropic({
 			apiKey: requireKey(ID, LABEL, apiKey),
 			fetch,
@@ -26,7 +28,7 @@ export const anthropicProvider: LlmProviderDefinition = {
 			dangerouslyAllowBrowser: true,
 			timeout: 120_000,
 		});
-		let response: Anthropic.Beta.BetaMessage;
+		let response: BetaMessage;
 		try {
 			response = await client.beta.messages.create(
 				{

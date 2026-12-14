@@ -1,7 +1,12 @@
-import { createRoute } from "@tanstack/react-router";
-import { DigestPage } from "#/app/digest/digest-page";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { PageHeader } from "#/app/shell/app-shell";
 import { rootRoute } from "./__root";
+
+/** Loaded when first opened, so the app starts with less code. */
+const DigestPage = lazyRouteComponent(
+	() => import("#/app/digest/digest-page"),
+	"DigestPage",
+);
 
 export const digestRoute = createRoute({
 	getParentRoute: () => rootRoute,

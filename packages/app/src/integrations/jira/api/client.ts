@@ -60,11 +60,17 @@ export function createJiraApi(connection: string, fetch?: FetchFn) {
 			cloudId: string,
 			jql: string,
 			maxResults = SEARCH_PAGE_SIZE,
+			nextPageToken?: string,
 		) =>
 			http.get(
 				`/ex/jira/${encodeURIComponent(cloudId)}/rest/api/3/search/jql`,
 				jiraSearchResponseSchema,
-				{ jql, maxResults, fields: SEARCH_FIELDS.join(",") },
+				{
+					jql,
+					maxResults,
+					fields: SEARCH_FIELDS.join(","),
+					...(nextPageToken ? { nextPageToken } : {}),
+				},
 			),
 
 		/** One issue with rendered (HTML) description and comments. */

@@ -1,7 +1,12 @@
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { PageHeader } from "#/app/shell/app-shell";
-import { TrendsPage } from "#/app/trends/trends-page";
 import { rootRoute } from "./__root";
+
+/** Loaded when first opened, so the app starts with less code. */
+const TrendsPage = lazyRouteComponent(
+	() => import("#/app/trends/trends-page"),
+	"TrendsPage",
+);
 
 export const trendsRoute = createRoute({
 	getParentRoute: () => rootRoute,
