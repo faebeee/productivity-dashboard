@@ -1,20 +1,25 @@
-import { FeatureCard, Section } from "../components/section";
+import { Section } from "../components/section";
 import { PRIVACY_POINTS } from "../content";
 
 export function Privacy() {
 	return (
 		<Section
 			id="privacy"
-			eyebrow="Privacy"
-			title="Your work stays on your computer"
-			lead="There is no cloud service behind the app. Your data goes straight from each provider to your machine, and stays there."
-			className="bg-muted/40"
+			title="Your data stays on your computer"
+			lead="Local-first and read-only: the app is a window onto your tools, not another place your work is copied to."
+			className="border-t"
 		>
-			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-				{PRIVACY_POINTS.map((point) => (
-					<FeatureCard key={point.title} {...point} />
+			<ul className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+				{PRIVACY_POINTS.map(({ icon: Icon, title, body }) => (
+					<li key={title} className="border-t pt-5">
+						<Icon className="size-5 text-primary" />
+						<h3 className="mt-3 font-semibold">{title}</h3>
+						<p className="mt-1.5 text-sm text-pretty text-muted-foreground">
+							{body}
+						</p>
+					</li>
 				))}
-			</div>
+			</ul>
 		</Section>
 	);
 }

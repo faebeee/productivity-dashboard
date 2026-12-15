@@ -12,3 +12,4 @@ dist
 
 # legacy local data from the web version (SQLite DB with encrypted OAuth tokens)
 data/
+apps/landing/.screens-tmp/

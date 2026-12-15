@@ -28,8 +28,8 @@ export function SiteHeader() {
 		<header className="sticky top-0 z-50 border-b bg-background/75 backdrop-blur-md">
 			<div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-6">
 				<a href="#top" className="flex items-center gap-2 font-semibold">
-					<span className="grid size-7 place-items-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
-						P
+					<span className="grid size-7 place-items-center rounded-md bg-primary text-[11px] font-bold text-primary-foreground">
+						PD
 					</span>
 					<span className="hidden sm:inline">{PRODUCT}</span>
 				</a>
@@ -78,7 +78,7 @@ export function SiteHeader() {
 							"hidden sm:inline-flex",
 						)}
 					>
-						Get started
+						Download
 					</a>
 				</div>
 			</div>
