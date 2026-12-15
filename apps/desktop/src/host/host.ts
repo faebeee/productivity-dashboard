@@ -3,7 +3,10 @@ import { fromBase64Url } from "@dashboard/platform/encoding";
 import {
 	BrowserAuthError,
 	type BrowserAuthErrorKind,
+	type GitOutput,
 	type Host,
+	type LocalFolder,
+	type LocalFolders,
 	type TokenVault,
 	TokenVaultError,
 	type TokenVaultErrorKind,
@@ -66,6 +69,29 @@ export function createTauriHost({ navigate }: TauriHostOptions): Host {
 		openExternal,
 
 		desktop: createTauriDesktopShell({ navigate, openExternal }),
+
+		localFolders: createTauriLocalFolders(),
+	};
+}
+
+/** Folders and git, see src-tauri/src/local_folders.rs. */
+function createTauriLocalFolders(): LocalFolders {
+	const call = async <T>(
+		command: string,
+		args: Record<string, unknown> = {},
+	) => {
+		try {
+			return await invoke<T>(command, args);
+		} catch (cause) {
+			throw new Error(typeof cause === "string" ? cause : String(cause));
+		}
+	};
+	return {
+		list: () => call<LocalFolder[]>("local_folders_list"),
+		add: () => call<string | null>("local_folders_add"),
+		remove: (folder) => call<void>("local_folders_remove", { folder }),
+		git: (repo, query) => call<GitOutput>("local_git", { repo, query }),
+		open: (repo, target) => call<void>("local_open", { repo, target }),
 	};
 }
 

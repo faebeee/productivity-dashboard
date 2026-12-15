@@ -19,6 +19,7 @@ import {
 	CircleCheck,
 	Compass,
 	FileText,
+	FolderGit2,
 	History,
 	Hourglass,
 	Inbox,
@@ -90,6 +91,7 @@ const PAGES: {
 	{ to: "/digest", label: "Digest", icon: Inbox },
 	{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 	{ to: "/trends", label: "Trends", icon: TrendingUp },
+	{ to: "/local", label: "Local repositories", icon: FolderGit2 },
 	...integrationManifests
 		.filter((m) => m.overview)
 		.map((m) => ({ to: `/apps/${m.id}`, label: m.name, icon: m.icon })),

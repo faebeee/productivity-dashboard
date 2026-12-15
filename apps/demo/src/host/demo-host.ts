@@ -6,6 +6,7 @@ import {
 } from "@dashboard/platform/host";
 import { demoFetch } from "../fixtures/http";
 import { DEMO_CONNECTED, integrationBackends } from "../fixtures/integrations";
+import { createDemoLocalFolders } from "../fixtures/local-folders";
 import { uptimeRobotResponse } from "../fixtures/uptimerobot";
 import { createDemoUpdates } from "./demo-updates";
 import type { NotificationCenter } from "./notification-center";
@@ -102,5 +103,6 @@ export function createDemoHost(notifications: NotificationCenter): Host {
 			registerGlobalShortcut: async () => async () => {},
 			updates: createDemoUpdates(),
 		},
+		localFolders: createDemoLocalFolders(),
 	};
 }

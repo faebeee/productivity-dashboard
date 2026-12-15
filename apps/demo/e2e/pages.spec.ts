@@ -12,6 +12,7 @@ const PAGES: [path: string, heading: string][] = [
 	["/dashboard", "Dashboard"],
 	["/trends", "Trends"],
 	["/ai-usage", "AI usage"],
+	["/local", "Local"],
 	["/wrap-up", "Wrap up"],
 	["/settings/integrations", "Integrations"],
 	["/settings/preferences/ai", "Preferences"],

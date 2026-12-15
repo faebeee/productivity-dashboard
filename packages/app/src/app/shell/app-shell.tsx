@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import {
 	CalendarRange,
 	FileText,
+	FolderGit2,
 	Gauge,
 	History,
 	Hourglass,
@@ -38,6 +39,7 @@ const MAIN_NAV = [
 	{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 	{ to: "/trends", label: "Trends", icon: TrendingUp },
 	{ to: "/ai-usage", label: "AI usage", icon: Gauge },
+	{ to: "/local", label: "Local", icon: FolderGit2 },
 ] as const;
 
 /** One entry per integration that ships an overview page. */
@@ -162,6 +164,7 @@ function NavLink({
 		| "/reports"
 		| "/trends"
 		| "/ai-usage"
+		| "/local"
 		| "/urgent"
 		| "/waiting"
 		| "/digest"

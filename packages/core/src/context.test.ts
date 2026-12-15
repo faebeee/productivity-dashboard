@@ -6,9 +6,11 @@ import {
 	combinedIntegrationSettings,
 	contextsFromPreferences,
 	DEFAULT_CONTEXT_ID,
+	foldersInNoContext,
 	isIntegrationEnabled,
 	newContext,
 	setIntegrationEnabled,
+	setLocalFolderShown,
 } from "./context";
 import type { IntegrationSetting } from "./integration";
 import { DEFAULT_WAITING_RULES } from "./waiting";
@@ -149,5 +151,51 @@ describe("all contexts", () => {
 		expect(
 			combinedIntegrationSettings([a, b], "google-calendar", [calendars]),
 		).toEqual({ calendars: ["team@x", "primary"] });
+	});
+});
+
+describe("local folders", () => {
+	it("are copied to a new context, combined in All, added and removed", () => {
+		const work = setLocalFolderShown(
+			newContext("Work", undefined, "w"),
+			"/Users/me/Work",
+			true,
+		);
+		const copy = newContext("Copy", work, "c");
+		expect(copy.localFolders).toEqual(["/Users/me/Work"]);
+		expect(copy.localFolders).not.toBe(work.localFolders);
+
+		const home = setLocalFolderShown(
+			newContext("Home", undefined, "h"),
+			"/Users/me/Side",
+			true,
+		);
+		expect(combineContexts([work, home, copy], work).localFolders).toEqual([
+			"/Users/me/Work",
+			"/Users/me/Side",
+		]);
+		expect(
+			setLocalFolderShown(work, "/Users/me/Work", false).localFolders,
+		).toEqual([]);
+		// Adding twice keeps one.
+		expect(
+			setLocalFolderShown(work, "/Users/me/Work", true).localFolders,
+		).toEqual(["/Users/me/Work"]);
+	});
+
+	it("finds folders no context shows", () => {
+		expect(
+			foldersInNoContext(
+				[{ localFolders: ["/a"] }, { localFolders: ["/b"] }],
+				["/a", "/b", "/c"],
+			),
+		).toEqual(["/c"]);
+	});
+
+	it("start empty for contexts stored before they existed", () => {
+		const [ctx] = contextsFromPreferences({
+			contexts: [{ id: "x", name: "X", integrations: null }],
+		});
+		expect(ctx?.localFolders).toEqual([]);
 	});
 });

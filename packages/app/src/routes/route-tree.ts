@@ -4,6 +4,7 @@ import { appRoute } from "./app-overview";
 import { dashboardRoute } from "./dashboard";
 import { digestRoute } from "./digest";
 import { homeRoute } from "./home";
+import { localRoute } from "./local";
 import { reportRoute, reportsRoute } from "./reports";
 import { reviewRoute } from "./review";
 import { integrationsRoute } from "./settings/integrations";
@@ -30,6 +31,7 @@ export const routeTree = rootRoute.addChildren([
 	reportRoute,
 	trendsRoute,
 	aiUsageRoute,
+	localRoute,
 	urgentRoute,
 	waitingRoute,
 	digestRoute,

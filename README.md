@@ -58,6 +58,7 @@ Each context has its own:
 - **Provider settings:** GitHub repositories, Jira release statuses, Google/Outlook calendars (Preferences → *integration*).
 - **Urgent & Waiting rules**
 - **Today list**, plus the Daily review notes and project filter.
+- **Local folders** (the Local page and its widgets).
 
 **All contexts** (at the end of the selector, ⌃0) shows every context combined:
 
@@ -174,6 +175,24 @@ Everything is computed on your computer from the same data as the Daily review: 
 ![AI usage: one card each for an Ollama Cloud, a Claude and a GitHub Copilot account, with cost per period, credits left, a daily chart and models](assets/ai-usage.png)
 
 Usage refreshes every 15 minutes while shown, or with the refresh button on a card. Nothing about it is stored except the accounts (name, provider and encrypted key). Adapters implement `AiUsageProviderDefinition` (`packages/core/src/ai-usage.ts`) in `packages/app/src/ai-usage/providers/` and are listed in `packages/app/src/ai-usage/registry.ts`.
+
+## Local
+
+**Local** (sidebar, `/local`) shows the git repositories on this computer. Click **Add folder** and pick a repository, or a folder with repositories in it (like `~/Work`; repositories up to two levels down are found). For each repository:
+
+- **Branch** (or the commit of a detached HEAD), **commits to push and to pull** against its upstream, a *local* mark when it has no upstream, and **stashes**.
+- **Uncommitted changes:** files grouped into conflicts, staged, changes and untracked, with lines added and removed. Click a file to see its **diff** against HEAD.
+- **Not pushed yet:** the commits on your branch that aren't on its upstream.
+- **Recent branches,** with their push/pull state and *upstream gone* for branches whose remote branch was deleted (usually merged).
+- Buttons to show it in Finder or open Terminal there (macOS).
+
+Folders belong to the context you add them in (the one you came from in *All contexts*, which shows every context's folders); other contexts don't show them. To use a folder in another context too, add it there as well. *Remove* takes a folder out of this context only (out of every context in *All contexts*); once no context has it, the app forgets it, and git can't read it anymore. Folders added before folders were per context go to the context you're in.
+
+Headline numbers sit on top: repositories, how many have changes, files changed, and commits to push or pull. *Uncommitted or unpushed* hides what's clean. Two dashboard widgets: **Local repositories** (branch and state of each) and **Uncommitted changes** (only repositories with open changes, and their files).
+
+Repositories are read every 30 seconds while shown, and when the window gets focus. Nothing is written to them and nothing leaves your machine.
+
+**How it's read:** `apps/desktop/src-tauri/src/local_folders.rs` keeps the list of folders (`local-folders.json` in the app's config directory) and runs a fixed set of read-only git commands. The webview never names a folder to add: folders come only from the native folder picker, and git only runs in repositories inside them, so injected script can't read other places on disk. git runs without optional locks (it never blocks your own git commands), without fsmonitor hooks, external diff tools or textconv filters, and with a timeout and an output limit. Homebrew's git is used if it's installed, otherwise the system's. Parsing and everything shown is TypeScript (`packages/app/src/features/local-folders/`, `git.ts` for git's output). The demo has made-up repositories (`apps/demo/src/fixtures/local-folders.ts`).
 
 ## Digest
 

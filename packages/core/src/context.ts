@@ -26,6 +26,8 @@ export const contextSchema = z.object({
 	integrationSettings: integrationSettingsSchema,
 	attentionRules: attentionRulesSchema.catch(DEFAULT_ATTENTION_RULES),
 	waitingRules: waitingRulesSchema.catch(DEFAULT_WAITING_RULES),
+	/** Local folders (paths) shown on the Local page and its widgets. */
+	localFolders: z.array(z.string()).catch([]),
 });
 
 export type Context = z.infer<typeof contextSchema>;
@@ -72,7 +74,27 @@ export function newContext(
 			from?.attentionRules ?? DEFAULT_ATTENTION_RULES,
 		),
 		waitingRules: structuredClone(from?.waitingRules ?? DEFAULT_WAITING_RULES),
+		localFolders: [...(from?.localFolders ?? [])],
 	});
+}
+
+/** Pure: a context with a local folder added or removed. */
+export function setLocalFolderShown(
+	context: Context,
+	folder: string,
+	shown: boolean,
+): Context {
+	const rest = context.localFolders.filter((f) => f !== folder);
+	return { ...context, localFolders: shown ? [...rest, folder] : rest };
+}
+
+/** Pure: local folders no context shows (to be adopted, or forgotten). */
+export function foldersInNoContext(
+	contexts: readonly Pick<Context, "localFolders">[],
+	folders: readonly string[],
+): string[] {
+	const used = new Set(contexts.flatMap((c) => c.localFolders));
+	return folders.filter((f) => !used.has(f));
 }
 
 /**
@@ -123,6 +145,7 @@ export function combineContexts(
 		integrationSettings: {},
 		attentionRules: home.attentionRules,
 		waitingRules: home.waitingRules,
+		localFolders: [...new Set(contexts.flatMap((c) => c.localFolders))],
 	};
 }
 

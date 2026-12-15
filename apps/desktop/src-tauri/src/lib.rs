@@ -4,6 +4,7 @@
 //! so the webview never sees them (`vault.rs`).
 
 mod desktop;
+mod local_folders;
 mod oauth_loopback;
 mod secrets;
 mod vault;
@@ -26,8 +27,11 @@ pub fn run() {
         .plugin(tauri_plugin_sql::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // Only Rust opens dialogs (local folders); the webview has no dialog permission.
+        .plugin(tauri_plugin_dialog::init())
         .manage(oauth_loopback::LoopbackState::default())
         .manage(vault::VaultState::new())
+        .manage(local_folders::LocalFoldersState::default())
         .setup(|app| {
             desktop::setup_tray(app.handle())?;
             Ok(())
@@ -45,6 +49,11 @@ pub fn run() {
             vault::vault_stage_token,
             vault::vault_stage_login,
             vault::vault_request,
+            local_folders::local_folders_list,
+            local_folders::local_folders_add,
+            local_folders::local_folders_remove,
+            local_folders::local_git,
+            local_folders::local_open,
             desktop::show_window,
             desktop::quit_app,
         ])

@@ -3,6 +3,7 @@ import { createAiUsageWidget } from "#/features/ai-usage/widget";
 import { createAttentionWidget } from "#/features/attention/widget";
 import type { WidgetPlacement } from "#/features/dashboard/model";
 import { createFeedWidget } from "#/features/feed/widget";
+import { createLocalWidgets } from "#/features/local-folders/widget";
 import { createReleasesWidget } from "#/features/releases/widget";
 import {
 	getIntegrationManifest,
@@ -18,6 +19,7 @@ export const widgetCatalog: readonly WidgetDefinition[] = [
 	createFeedWidget(),
 	createReleasesWidget(),
 	createAiUsageWidget(),
+	...createLocalWidgets(),
 	...integrationManifests.flatMap((manifest) => manifest.widgets),
 ];
 

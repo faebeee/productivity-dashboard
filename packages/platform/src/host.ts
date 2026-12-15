@@ -49,6 +49,53 @@ export interface Host {
 	openExternal(url: string): Promise<void>;
 	/** Native app integration: menu bar, Dock, notifications, login item. */
 	desktop: DesktopShell;
+	/**
+	 * Git repositories in folders on this computer. Absent where the shell
+	 * can't read the disk (the UI says so).
+	 */
+	localFolders?: LocalFolders;
+}
+
+/** A folder the user added, and the git repositories found in it. */
+export interface LocalFolder {
+	path: string;
+	/** False when it was moved or deleted since it was added. */
+	exists: boolean;
+	/** The folder itself when it is a repository, else the ones below it. */
+	repos: { path: string; name: string }[];
+}
+
+/** The read-only git commands the app may run (fixed arguments each). */
+export type GitQuery =
+	| { kind: "status" }
+	| { kind: "diff-stat" }
+	| { kind: "last-commit" }
+	| { kind: "unpushed" }
+	| { kind: "recent-branches" }
+	| { kind: "file-diff"; file: string; untracked: boolean };
+
+export interface GitOutput {
+	/** git succeeded (a diff with changes counts). */
+	ok: boolean;
+	stdout: string;
+	stderr: string;
+	/** The output was cut (a huge diff). */
+	truncated: boolean;
+}
+
+/**
+ * Folders with git repositories. Folders are only added through the
+ * shell's own folder picker, and git only runs inside them, so this code
+ * can't read other places on disk.
+ */
+export interface LocalFolders {
+	list(): Promise<LocalFolder[]>;
+	/** Asks for a folder (native picker) and adds it; null when cancelled. */
+	add(): Promise<string | null>;
+	remove(folder: string): Promise<void>;
+	git(repo: string, query: GitQuery): Promise<GitOutput>;
+	/** Shows the repository in the file manager, or opens a terminal there. */
+	open(repo: string, target: "finder" | "terminal"): Promise<void>;
 }
 
 /** What the menu-bar icon, its menu and the Dock badge show. */
