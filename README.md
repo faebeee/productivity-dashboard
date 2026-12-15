@@ -4,7 +4,7 @@
 
 <sub>Screenshots are from the [browser demo](#browser-demo-and-end-to-end-tests) with made-up data (hence the demo's notification button at the bottom right). Each feature section below has its own.</sub>
 
-A personal, local-first **desktop app** that brings work from **GitHub**, **Jira Cloud**, **Gmail**, **Google Calendar**, **Outlook** (mail and calendar, Microsoft 365 or personal), **Sentry**, **Vercel** and **Crewmeister** (time tracking) onto one customizable page, plus a unified **My Work** widget. Each source also has its own overview page in the sidebar, with headline numbers, breakdowns and full lists. The **Urgent** view (in the sidebar with a live count, also available as a widget) shows only what needs you soon:
+A personal, local-first **desktop app** that brings work from **GitHub**, **Jira Cloud**, **Gmail**, **Google Calendar**, **Outlook** (mail and calendar, Microsoft 365 or personal), **Sentry**, **Vercel**, **UptimeRobot** and **Crewmeister** (time tracking) onto one customizable page, plus a unified **My Work** widget. Each source also has its own overview page in the sidebar, with headline numbers, breakdowns and full lists. The **Urgent** view (in the sidebar with a live count, also available as a widget) shows only what needs you soon:
 
 | Source | Urgent when… |
 |---|---|
@@ -14,6 +14,7 @@ A personal, local-first **desktop app** that brings work from **GitHub**, **Jira
 | Gmail | unread inbox mail marked Important from the last 2 days |
 | Outlook | unread inbox mail marked high importance from the last 2 days |
 | Sentry | an unresolved issue assigned to you or your teams is escalating, regressed or fatal; a new one assigned to you personally |
+| UptimeRobot | a monitor is down (*right now*); not while UptimeRobot is still confirming it ("looks down") |
 
 Defaults are in `DEFAULT_ATTENTION_RULES` (`packages/core/src/attention.ts`) and can be changed in **Preferences → Rules**; each integration's rules are in its `attention.ts`.
 
@@ -210,6 +211,16 @@ The token goes straight to the token vault (`vault_stage_token`), which keeps it
 
 Vercel tokens can't be made read-only, but the vault only sends this one with `GET` requests to `/v2/user`, `/v2/teams`, `/v9/projects` and `/v6/deployments` on `api.vercel.com` (exact paths, so e.g. a project's environment variables stay out of reach).
 
+## UptimeRobot monitors
+
+The UptimeRobot page shows your monitors, down ones first, each with its uptime over the last 24 hours, and the incidents of the past 7 days (ongoing ones first in time, with their reason and how long they lasted). The headline numbers: monitors down now, monitors by status, average uptime of the active ones, and incidents this week. The *UptimeRobot monitors* widget shows the same list on the dashboard. Rows open the monitor in UptimeRobot.
+
+A **down** monitor is an Urgent item (*right now*, "Down for 18 min", with UptimeRobot's reason). "Looks down", which UptimeRobot still confirms, paused and not-yet-checked monitors aren't. Incidents of the last 3 days appear in Live, the digest and My Work ("Checkout API is down", "Docs was down · Resolved after 22 min").
+
+**Connecting:** UptimeRobot uses an API key, not OAuth. In UptimeRobot, open Integrations → API, create a **read-only** API key and paste it on the Integrations page (or in its Guided setup). The app uses API v3 (`api.uptimerobot.com/v3`), where keys are sent as a Bearer token; v2 only takes POST requests, which the token vault never sends. The vault only sends the key with `GET` requests to exactly `/v3/monitors`, `/v3/incidents` and `/v3/user/me`, so single monitors (whose settings can include HTTP credentials) and alert contacts stay out of reach.
+
+**Rate limits:** UptimeRobot's free plan allows 10 requests a minute (paid plans more). Monitor and incident lists are cached for a minute and shared by the page, the widget, Urgent and Live, so the app makes about two requests a minute (one more per 200 monitors). A 429 pauses the integration until `Retry-After`, as with other sources. Monitor responses contain more than the app uses (e.g. a monitor's HTTP password); the app keeps only the fields it shows, but the encrypted HTTP cache stores the raw response like any other.
+
 ## Crewmeister time tracking
 
 **Today** starts with a line from Crewmeister: clocked in (since when), on a break, clocked out or not clocked in yet, today's hours against your target, and your overtime balance. It refreshes every minute. Two small dashboard widgets show the same at a glance: *Time tracking*, a counter of today's hours that ticks every second while you're clocked in, with progress toward your target, and *Overtime balance*, green when you're ahead and red when you're behind. The Crewmeister page adds this week's hours, your vacation days left (when Crewmeister reports them for your account) and your upcoming absences.
@@ -313,10 +324,11 @@ Client secrets are stored encrypted on this device. Desktop apps are "public" OA
 What's faked:
 
 - **Connected sources:** GitHub, Jira, Gmail and Google Calendar, with fixed sample data (PRs, issues, mail, a calendar from 12 weeks ago to next week, releases, activity). The other sources show as not connected. Each fixture replaces only the backend's data methods (`apps/demo/src/fixtures/integrations.ts`); everything above them (Urgent rules, Today, reviews, Trends, the ⌘K palette) is the real code.
+- **UptimeRobot** is connected too, but runs its real API client: the demo token vault answers `api.uptimerobot.com` requests with sample responses (`apps/demo/src/fixtures/uptimerobot.ts`), so the page and its widget work, one monitor is down and one is being confirmed.
 - **AI:** a local Ollama is set as the AI provider and answers with canned text (`apps/demo/src/fixtures/http.ts`).
 - **AI usage:** a Claude, an Ollama Cloud and a Copilot account with generated usage.
 - **Desktop:** notifications appear in a panel at the bottom right (*Demo · N notifications*), where their buttons and clicks work as in the app. An update to 9.9.0 is always available, and installing it reloads the page.
-- **Not faked:** signing in (refused), the dashboard's per-source widgets (they say there's no demo data) and the integrations' own settings.
+- **Not faked:** signing in (refused), the dashboard's per-source widgets except UptimeRobot's (they say there's no demo data) and the integrations' own settings.
 
 `npm run e2e` runs the Playwright tests in `apps/demo/e2e/` against the demo: every page loads without errors, notifications, Today capture, ⌘K, AI usage accounts, updates and the code that loads on first use. The first run needs Chromium: `npx playwright install chromium` in `apps/demo`. Pass Playwright options after `--`, e.g. `npm run e2e -- --ui` or `npm run e2e -- today`. `SCREENS=1 npm run e2e -- screens` saves light and dark screenshots of the main pages to `apps/demo/screens/` (not committed). The README's images are in `assets/`; to refresh one, copy the new screenshot over it, keeping the file name.
 
@@ -352,7 +364,7 @@ Run from the repo root; Turborepo runs each task in every workspace that has it,
 |---|---|
 | `npm run dev` | Desktop app with hot reload (`tauri dev`) |
 | `npm run build` | Desktop release build + installers (`tauri build`) |
-| `npm run dev:landing` | The landing page (`apps/landing`) on 127.0.0.1:3200; `npm run build -w @dashboard/landing` writes a static site to `apps/landing/dist` |
+| `npm run dev:landing` | The landing page (`apps/landing`) on 127.0.0.1:3200; `npm run build -w @dashboard/landing` writes a static site to `apps/landing/dist`. `npm run screens -w @dashboard/landing` retakes its screenshots from the demo (light and dark, at a fixed Wednesday afternoon) into `apps/landing/public/screens/`; it needs Playwright's Chromium and `cwebp` (`brew install webp`) |
 | `npm run dev:ui -w @dashboard/desktop` / `build:ui` | The desktop's Vite only (used by Tauri; it needs the Tauri runtime to work) |
 | `npm run install-app` | Install the desktop app into `/Applications` (macOS; see Quick start) |
 | `npm run release -- <patch\|minor\|major\|X.Y.Z>` | Bumps the version in all six files that carry it (both `package.json`s, `tauri.conf.json`, `Cargo.toml`, `Cargo.lock`, `package-lock.json`), runs `check` and `test`, commits everything as `X.Y.Z` and tags `vX.Y.Z`. `--notes <file>` adds the changelog to the commit, `--dry-run` only shows what would change, `--no-checks` skips the checks. It never pushes. |
@@ -418,6 +430,7 @@ apps/
                                     fixtures (src/fixtures/), Playwright tests (e2e/)
   landing/     @dashboard/landing   Static marketing page (Vite + React), built on @dashboard/ui
     src/content.ts                  All copy and facts; sections/ only lay it out
+    public/screens/                 App screenshots from the demo (scripts/screens.mjs)
 ```
 
 **Dependency direction:** `apps → app → (ui, platform) → core`, and inside `@dashboard/app`: `routes → app → features → integrations → components`. Features don't import each other; `app/` combines them (`catalog.ts`, the composed pages) and fills the slots in `components/`. Inside `@dashboard/app`, `#/…` imports point at its own `src/`; other packages are imported by name (`@dashboard/ui/components/button`).

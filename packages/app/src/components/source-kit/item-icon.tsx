@@ -1,6 +1,7 @@
 import type { WorkItemKind } from "@dashboard/core/work-item";
 import { cn } from "@dashboard/ui/lib/utils";
 import {
+	Activity,
 	Bug,
 	CalendarDays,
 	CalendarOff,
@@ -41,6 +42,7 @@ export const ITEM_KINDS: Record<
 	email: { label: "Email", icon: Mail },
 	error: { label: "Error", icon: Bug },
 	security_alert: { label: "Security alert", icon: ShieldAlert },
+	incident: { label: "Incident", icon: Activity },
 	event: { label: "Event", icon: CalendarDays },
 	invitation: { label: "Invitation", icon: CalendarPlus },
 	meeting: { label: "Meeting", icon: Video },

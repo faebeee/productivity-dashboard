@@ -17,4 +17,5 @@ export const KIND_FOR_REASON: Record<AttentionReason, ItemKind> = {
 	security_alert: "security_alert",
 	time_tracking: "time",
 	absence_request: "absence",
+	monitor_down: "incident",
 };

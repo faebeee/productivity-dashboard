@@ -7,6 +7,7 @@ import { jiraBackend } from "./jira/integration";
 import { outlookBackend } from "./outlook/integration";
 import { outlookCalendarBackend } from "./outlook-calendar/integration";
 import { sentryBackend } from "./sentry/integration";
+import { uptimeRobotBackend } from "./uptimerobot/integration";
 import { vercelBackend } from "./vercel/integration";
 
 /** Data-access counterpart of `registry.ts` (manifests). Keep both lists in sync. */
@@ -19,6 +20,7 @@ export const integrationBackends: readonly IntegrationBackend[] = [
 	outlookCalendarBackend,
 	sentryBackend,
 	vercelBackend,
+	uptimeRobotBackend,
 	crewmeisterBackend,
 ];
 

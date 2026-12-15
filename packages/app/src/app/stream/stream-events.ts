@@ -11,6 +11,7 @@ const ITEM_VERBS: Record<WorkItemKind, string> = {
 	email: "Email",
 	error: "Error",
 	security_alert: "Security alert",
+	incident: "Incident",
 };
 
 /** Meetings are on the calendar, not news: they stay out of the stream. */

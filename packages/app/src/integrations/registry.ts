@@ -7,6 +7,7 @@ import { jiraManifest } from "./jira/manifest";
 import { outlookManifest } from "./outlook/manifest";
 import { outlookCalendarManifest } from "./outlook-calendar/manifest";
 import { sentryManifest } from "./sentry/manifest";
+import { uptimeRobotManifest } from "./uptimerobot/manifest";
 import { vercelManifest } from "./vercel/manifest";
 
 /**
@@ -23,6 +24,7 @@ export const integrationManifests: readonly IntegrationManifest[] = [
 	outlookCalendarManifest,
 	sentryManifest,
 	vercelManifest,
+	uptimeRobotManifest,
 	crewmeisterManifest,
 ];
 

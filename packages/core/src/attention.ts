@@ -36,6 +36,8 @@ export const attentionItemSchema = z.object({
 		"time_tracking",
 		/** Someone's absence request waits for your approval. */
 		"absence_request",
+		/** An uptime monitor reports your site or service down. */
+		"monitor_down",
 	]),
 	urgency: urgencySchema,
 	title: z.string(),

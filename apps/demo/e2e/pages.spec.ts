@@ -16,6 +16,7 @@ const PAGES: [path: string, heading: string][] = [
 	["/settings/preferences/ai", "Preferences"],
 	["/apps/github", "GitHub"],
 	["/apps/google-calendar", "Google Calendar"],
+	["/apps/uptimerobot", "UptimeRobot"],
 ];
 
 for (const [path, heading] of PAGES)

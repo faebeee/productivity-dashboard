@@ -70,6 +70,7 @@ const NOUNS: Record<WorkItemKind, [string, string]> = {
 	email: ["email", "emails"],
 	error: ["error", "errors"],
 	security_alert: ["security alert", "security alerts"],
+	incident: ["incident", "incidents"],
 };
 
 /** Pure: "3 emails · 2 ticket updates", biggest group first. */

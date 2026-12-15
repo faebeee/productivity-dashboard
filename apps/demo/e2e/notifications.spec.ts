@@ -33,6 +33,10 @@ test("Snooze 1 hour hides the item from Urgent", async ({ page, errors }) => {
 });
 
 test("clicking a notification opens its page", async ({ page, errors }) => {
+	// "Your day" is only sent during work hours: run at 10:00 today.
+	const morning = new Date();
+	morning.setHours(10, 0, 0, 0);
+	await page.clock.install({ time: morning });
 	await open(page, "/trends");
 	const list = await notifications(page);
 	await list

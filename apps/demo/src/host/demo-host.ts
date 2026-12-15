@@ -6,6 +6,7 @@ import {
 } from "@dashboard/platform/host";
 import { demoFetch } from "../fixtures/http";
 import { DEMO_CONNECTED, integrationBackends } from "../fixtures/integrations";
+import { uptimeRobotResponse } from "../fixtures/uptimerobot";
 import { createDemoUpdates } from "./demo-updates";
 import type { NotificationCenter } from "./notification-center";
 import { createSqlJsDriver } from "./sqljs-driver";
@@ -34,14 +35,20 @@ const demoTokenVault: TokenVault = {
 	discard: async () => {},
 	remove: async () => {},
 	importTokens: async () => {},
-	fetch: async () =>
-		new Response(
-			JSON.stringify({ message: "No demo data for this request." }),
-			{
-				status: 503,
-				headers: { "content-type": "application/json" },
-			},
-		),
+	fetch: async (_connection, input) => {
+		const url = new URL(String(input));
+		// UptimeRobot runs its real client on sample API responses.
+		const body =
+			url.host === "api.uptimerobot.com" ? uptimeRobotResponse(url) : undefined;
+		return body === undefined
+			? new Response(
+					JSON.stringify({ message: "No demo data for this request." }),
+					{ status: 503, headers: { "content-type": "application/json" } },
+				)
+			: new Response(JSON.stringify(body), {
+					headers: { "content-type": "application/json" },
+				});
+	},
 };
 
 /**

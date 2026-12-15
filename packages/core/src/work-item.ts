@@ -26,6 +26,8 @@ export const workItemSchema = z.object({
 		"error",
 		/** A vulnerable dependency (Dependabot alert). */
 		"security_alert",
+		/** An outage or slow response an uptime monitor recorded. */
+		"incident",
 	]),
 	title: z.string(),
 	url: z.string(),

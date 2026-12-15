@@ -15,7 +15,11 @@ export async function seedDemo(): Promise<void> {
 			integrationId,
 			scopes: [],
 			accountLabel:
-				integrationId === "github" ? "demo-user" : "demo@acme.example",
+				integrationId === "github"
+					? "demo-user"
+					: integrationId === "uptimerobot"
+						? "Demo User (Solo)"
+						: "demo@acme.example",
 			meta: {},
 		});
 

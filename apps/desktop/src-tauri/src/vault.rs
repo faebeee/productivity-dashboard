@@ -169,6 +169,26 @@ fn provider(integration: &str) -> Option<&'static Provider> {
             },
         ],
     };
+    // An API key (ideally read-only), sent as a Bearer token to API v3.
+    // Exact paths: the monitor list, the incident list and the account.
+    static UPTIMEROBOT: Provider = Provider {
+        token_endpoint: None,
+        login_endpoint: None,
+        apis: &[
+            Api {
+                host: HostRule::Exact("api.uptimerobot.com"),
+                path_prefix: "/v3/monitors",
+            },
+            Api {
+                host: HostRule::Exact("api.uptimerobot.com"),
+                path_prefix: "/v3/incidents",
+            },
+            Api {
+                host: HostRule::Exact("api.uptimerobot.com"),
+                path_prefix: "/v3/user/me",
+            },
+        ],
+    };
     match integration {
         "crewmeister" => Some(&CREWMEISTER),
         "github" => Some(&GITHUB),
@@ -178,6 +198,7 @@ fn provider(integration: &str) -> Option<&'static Provider> {
         "outlook" | "outlook-calendar" => Some(&OUTLOOK),
         "sentry" => Some(&SENTRY),
         "vercel" => Some(&VERCEL),
+        "uptimerobot" => Some(&UPTIMEROBOT),
         _ => None,
     }
 }
@@ -993,6 +1014,9 @@ mod tests {
         assert!(allowed("vercel", "https://api.vercel.com/v2/user"));
         assert!(allowed("vercel", "https://api.vercel.com/v6/deployments?projectId=p&teamId=t"));
         assert!(allowed("vercel", "https://api.vercel.com/v9/projects?limit=100"));
+        assert!(allowed("uptimerobot", "https://api.uptimerobot.com/v3/monitors?limit=200&cursor=1234"));
+        assert!(allowed("uptimerobot", "https://api.uptimerobot.com/v3/incidents?started_after=2026-12-08T00%3A00%3A00.000Z&limit=50"));
+        assert!(allowed("uptimerobot", "https://api.uptimerobot.com/v3/user/me"));
 
         assert!(allowed("crewmeister", "https://api.crewmeister.com/api/v3/timetracking/stamps?sort=-timestamp"));
         assert!(allowed("crewmeister", "https://api.crewmeister.com/api/v3/absencemanager/absences"));
@@ -1003,6 +1027,13 @@ mod tests {
         // Other paths on a shared host.
         assert!(!allowed("google-calendar", "https://www.googleapis.com/drive/v3/files"));
         assert!(!allowed("sentry", "https://sentry.io/settings/"));
+        // UptimeRobot: the two lists and the account only, not a monitor's
+        // settings (HTTP credentials), alert contacts or the v2 API.
+        assert!(!allowed("uptimerobot", "https://api.uptimerobot.com/v3/monitors/1"));
+        assert!(!allowed("uptimerobot", "https://api.uptimerobot.com/v3/user/alert-contacts"));
+        assert!(!allowed("uptimerobot", "https://api.uptimerobot.com/v3/alert-contacts"));
+        assert!(!allowed("uptimerobot", "https://api.uptimerobot.com/v2/getMonitors"));
+        assert!(!allowed("uptimerobot", "https://uptimerobot.com/v3/monitors"));
         // Vercel: exact paths only, never the token endpoint or a project's env.
         assert!(!allowed("vercel", "https://api.vercel.com/login/oauth/token"));
         assert!(!allowed("vercel", "https://api.vercel.com/v9/projects/p/env"));

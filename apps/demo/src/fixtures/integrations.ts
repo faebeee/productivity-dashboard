@@ -13,6 +13,7 @@ import { jiraBackend } from "#/integrations/jira/integration";
 import { outlookBackend } from "#/integrations/outlook/integration";
 import { outlookCalendarBackend } from "#/integrations/outlook-calendar/integration";
 import { sentryBackend } from "#/integrations/sentry/integration";
+import { uptimeRobotBackend } from "#/integrations/uptimerobot/integration";
 import { vercelBackend } from "#/integrations/vercel/integration";
 import { random, randomInt } from "./random";
 
@@ -430,35 +431,60 @@ function activity(
 	source: string,
 	range: { from: Date; to: Date },
 ): ActivityItem[] {
-	const kinds: Record<string, [ActivityKind, number, string][]> = {
+	// Bare titles, like the real adapters: the app adds "Merged", "Sent", …
+	const kinds: Record<string, [ActivityKind, number][]> = {
 		github: [
-			["pr_merged", 2, "Merged"],
-			["pr_reviewed", 3, "Reviewed"],
-			["pr_opened", 2, "Opened"],
-			["commit", 6, "Commit"],
+			["pr_merged", 2],
+			["pr_reviewed", 3],
+			["pr_opened", 2],
+			["commit", 6],
 		],
 		jira: [
-			["issue_resolved", 2, "Resolved"],
-			["issue_worked", 3, "Worked on"],
+			["issue_resolved", 2],
+			["issue_worked", 3],
 		],
-		gmail: [["email_sent", 4, "Sent"]],
+		gmail: [["email_sent", 4]],
 	};
-	const titles = [
-		"checkout retries",
-		"invoice export",
-		"onboarding steps",
-		"API client v4",
-		"dark mode charts",
-		"refund edge cases",
-		"flaky e2e tests",
-		"rate limiting",
+	const titles: Record<string, string[]> = {
+		github: [
+			"Retry failed checkout payments once",
+			"Export invoices as CSV",
+			"Onboarding flow with progress steps",
+			"Bump the API client to v4",
+			"Readable chart labels in dark mode",
+			"Refunds for partial captures",
+			"Stabilize the checkout e2e tests",
+			"Rate limit the public API",
+		],
+		jira: [
+			"Refunds fail for partial captures",
+			"Export invoices as CSV",
+			"Checkout retries double-charge",
+			"Invoice PDF misses the VAT line",
+			"Payment webhooks time out",
+		],
+		gmail: [
+			"Re: Q1 roadmap",
+			"Invoice export: customer feedback",
+			"Re: API rate limits for the partner integration",
+			"Offsite logistics",
+		],
+	};
+	const commitMessages = [
+		"Fix rounding in invoice totals",
+		"Retry checkout once on a gateway timeout",
+		"Add CSV export endpoint",
+		"Handle partial captures in refunds",
+		"Wait for the payment frame in e2e tests",
+		"Update API client to v4",
 	];
+	const branches = ["main", "feature/invoice-export", "fix/checkout-retry"];
 	const items: ActivityItem[] = [];
 	for (let day = 84; day >= 0; day--) {
 		const date = new Date();
 		date.setDate(date.getDate() - day);
 		if ([0, 6].includes(date.getDay())) continue;
-		for (const [kind, max, verb] of kinds[source] ?? []) {
+		for (const [kind, max] of kinds[source] ?? []) {
 			const count = randomInt(`${source}${kind}${day}`, 0, max);
 			for (let i = 0; i < count; i++) {
 				const at = new Date(date);
@@ -469,13 +495,17 @@ function activity(
 					0,
 				);
 				if (at.getTime() > Date.now()) continue;
-				const topic =
-					titles[randomInt(`${kind}${day}${i}t`, 0, titles.length - 1)];
+				const pickFrom = (list: string[]) =>
+					list[randomInt(`${kind}${day}${i}t`, 0, list.length - 1)] ?? "";
+				const isCommit = kind === "commit";
 				items.push({
 					id: `${source}:${kind}-${day}-${i}`,
 					source,
 					kind,
-					title: `${verb}: ${topic}`,
+					title: pickFrom(isCommit ? commitMessages : (titles[source] ?? [])),
+					...(isCommit && {
+						context: `acme/web (${pickFrom(branches)})`,
+					}),
 					url:
 						source === "jira"
 							? jira(`PAY-${200 + i}`)
@@ -527,6 +557,7 @@ export const DEMO_CONNECTED = [
 	"jira",
 	"gmail",
 	"google-calendar",
+	"uptimerobot",
 ] as const;
 
 export const integrationBackends: readonly IntegrationBackend[] = [
@@ -575,6 +606,8 @@ export const integrationBackends: readonly IntegrationBackend[] = [
 	sentryBackend,
 	vercelBackend,
 	crewmeisterBackend,
+	// The real backend: the demo token vault answers its API requests.
+	uptimeRobotBackend,
 ];
 
 export function getIntegrationBackend(
