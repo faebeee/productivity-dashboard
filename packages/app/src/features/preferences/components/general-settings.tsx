@@ -164,6 +164,41 @@ export function GeneralSettings() {
 				{prefs.digest.enabled && <DigestTimes times={prefs.digest.times} />}
 			</Row>
 			<Row
+				title="Weekly report"
+				description="Every Friday at this time, your week (numbers, highlights, what's open, your AI weekly summary if you made one) is saved under Reports. Saved reports can't be changed or deleted. If the app is closed then, it's saved when the app runs next."
+				control={(id) => (
+					<Switch
+						id={id}
+						checked={prefs.weeklyReport.enabled}
+						onCheckedChange={(enabled) =>
+							preferences.set("weeklyReport", {
+								...prefs.weeklyReport,
+								enabled,
+							})
+						}
+					/>
+				)}
+			>
+				{prefs.weeklyReport.enabled && (
+					<div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+						<span>Fridays at</span>
+						<Input
+							type="time"
+							className="h-8 w-28"
+							value={prefs.weeklyReport.time}
+							aria-label="Weekly report time"
+							onChange={(e) => {
+								if (!/^\d{2}:\d{2}$/.test(e.target.value)) return;
+								preferences.set("weeklyReport", {
+									...prefs.weeklyReport,
+									time: e.target.value,
+								});
+							}}
+						/>
+					</div>
+				)}
+			</Row>
+			<Row
 				title="Quick capture shortcut"
 				description={
 					capabilities.backgroundShortcuts

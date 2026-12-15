@@ -56,6 +56,10 @@ import {
 	createDrizzleTodayRepository,
 	type TodayRepository,
 } from "./repositories/today-repository";
+import {
+	createDrizzleWeeklyReportRepository,
+	type WeeklyReportRepository,
+} from "./repositories/weekly-report-repository";
 import { syncStatus } from "./sync-status";
 
 /**
@@ -97,6 +101,8 @@ export interface Services {
 	streamDismissals: StreamDismissalRepository;
 	/** Wrap-up, digest and reminder marks. */
 	marks: MarkRepository;
+	/** Saved weekly reports: insert-only, never changed or deleted. */
+	weeklyReports: WeeklyReportRepository;
 	/** API response cache: expire on manual refresh, clear on (dis)connect. */
 	httpCache: HttpCache;
 	/** Holds the OAuth tokens; this code only ever names a connection. */
@@ -243,6 +249,7 @@ export async function createServices(host: Host): Promise<Services> {
 		aiSummaries,
 		streamDismissals,
 		marks: createDrizzleMarkRepository(db),
+		weeklyReports: createDrizzleWeeklyReportRepository(db, cipher),
 		httpCache,
 		tokenVault,
 		connectionContext,

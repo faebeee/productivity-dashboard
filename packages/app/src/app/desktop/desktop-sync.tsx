@@ -15,6 +15,7 @@ import { todayQueries, useSetTodayDone } from "#/features/today/queries";
 import { readMark, useMarksReady, writeMark } from "#/lib/day-marks";
 import { localDayKey } from "#/lib/time";
 import { DIGEST_READ_MARK } from "../digest/digest";
+import { WeeklyReportGenerator } from "../weekly-reports/weekly-report-generator";
 import {
 	handleNotificationAction,
 	URGENT_BUTTONS,
@@ -136,7 +137,12 @@ export function DesktopSync() {
 		}
 	}, [data, sources, notifications, ready]);
 
-	return <PlanningNotifications />;
+	return (
+		<>
+			<PlanningNotifications />
+			<WeeklyReportGenerator />
+		</>
+	);
 }
 
 function loadSeen(): Set<string> | null {

@@ -37,6 +37,16 @@ const preferencesSchema = z.object({
 			times: z.array(timeOfDay).max(6).catch(["12:00", "16:00"]),
 		})
 		.catch({ enabled: true, times: ["12:00", "16:00"] }),
+	/**
+	 * Weekly report: saved every Friday at this time ("HH:MM", local) under
+	 * Reports, and never changed afterwards.
+	 */
+	weeklyReport: z
+		.object({
+			enabled: z.boolean().catch(true),
+			time: timeOfDay.catch("16:00"),
+		})
+		.catch({ enabled: true, time: "16:00" }),
 	/** System-wide quick capture shortcut (QUICK_CAPTURE_SHORTCUT). */
 	quickCaptureShortcut: z.boolean().default(true),
 	/** AI summary: the chosen LLM provider (null = off) and a model per provider. */

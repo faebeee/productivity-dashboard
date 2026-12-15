@@ -142,6 +142,19 @@ They use the same provider and the same storage: a stored result is shown while 
 - **Report:** copy as Markdown, Slack or plain text, with highlights, numbers, and (this week) what's still open and your blockers.
 - **AI weekly summary:** with an AI provider, a short status report (highlights, by project, next, blockers) from the same material.
 
+### Weekly reports
+
+Every Friday at 16:00 (**Preferences → General → Weekly report**, where you can change the time or turn it off) the app saves the week's report. Browse them under **Reports** in the sidebar (`/reports`), newest week first, and open one to see its numbers, highlights, what was still open, blockers, output per day and projects, with the report text to copy as Markdown, Slack or plain text.
+
+- **Saved once, never changed:** a report shows the week as it was when it was saved; later activity doesn't touch it. The repository only inserts, and triggers in the database refuse to update or delete a report (`weekly_reports`, migration `0012_weekly_reports.sql`).
+- **App closed on Friday afternoon:** the report is saved the next time the app runs, covering the week up to then. Only the latest missed week is caught up.
+- **Per context:** each context gets its own report, saved while that context is showing. *All contexts* counts as one too.
+- **AI:** nothing is sent to your AI provider for it. If you made an AI weekly summary for that week (on the Weekly review, in Markdown), the report keeps a copy, marked when the week changed after it was written.
+- **A source fails:** the app retries for up to 2 hours, then saves the report anyway and names the sources that are missing.
+- A notification says when a report was saved and opens it.
+
+Reports are encrypted like the AI summaries. The format is versioned JSON (`packages/app/src/app/weekly-reports/snapshot.ts`), so later versions can still read old reports.
+
 ## Trends
 
 **Trends** (sidebar, `/trends`) compares your weeks: PRs merged, reviews, issues resolved, commits, meeting time, focus time and Today items done, over the last 4, 8 or 12 weeks. Each card shows last week against the average of the weeks before (neutral arrows: more meetings isn't better or worse by itself), with a column per week. The running week is drawn dashed and left out of the comparison. *Table* shows every number.
@@ -293,9 +306,9 @@ Code: native parts are in `apps/desktop/src-tauri/src/desktop.rs` (updates: `tau
 
 | What | Where |
 |---|---|
-| SQLite DB (connected accounts without their tokens, OAuth clients, LLM API keys, AI usage accounts and their keys, AI results: summaries, reports, briefings, triage; layout, Today list and time boxes, cleared Live entries, cached API responses, and marks: when you last wrapped up, read or got the digest, and which reminders and alerts were sent) | App config dir, e.g. `~/Library/Application Support/local.productivity-dashboard/dashboard.db` |
+| SQLite DB (connected accounts without their tokens, OAuth clients, LLM API keys, AI usage accounts and their keys, AI results: summaries, reports, briefings, triage; saved weekly reports; layout, Today list and time boxes, cleared Live entries, cached API responses, and marks: when you last wrapped up, read or got the digest, and which reminders and alerts were sent) | App config dir, e.g. `~/Library/Application Support/local.productivity-dashboard/dashboard.db` |
 | OAuth tokens (token vault, AES-256-GCM) | `token-vault` in the same directory, readable by the native process only |
-| Key that encrypts client secrets, LLM API keys, AI usage keys and the cache (`token-encryption-key`), and the token vault's key (`token-vault-key`, never handed to the webview) | OS credential store (macOS Keychain, Windows Credential Manager, Linux Secret Service) |
+| Key that encrypts client secrets, LLM API keys, AI usage keys, weekly reports and the cache (`token-encryption-key`), and the token vault's key (`token-vault-key`, never handed to the webview) | OS credential store (macOS Keychain, Windows Credential Manager, Linux Secret Service) |
 
 Migrations in `packages/platform/drizzle/` are bundled into the app and applied on startup.
 

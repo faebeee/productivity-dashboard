@@ -2,6 +2,7 @@ import { getHost } from "@dashboard/platform/host";
 import { Link } from "@tanstack/react-router";
 import {
 	CalendarRange,
+	FileText,
 	Gauge,
 	History,
 	Hourglass,
@@ -30,6 +31,7 @@ const MAIN_NAV = [
 	{ to: "/today", label: "Today", icon: Sun },
 	{ to: "/review", label: "Daily review", icon: History },
 	{ to: "/review/week", label: "Weekly review", icon: CalendarRange },
+	{ to: "/reports", label: "Reports", icon: FileText },
 	{ to: "/urgent", label: "Urgent", icon: Siren, badge: UrgentCount },
 	{ to: "/waiting", label: "Waiting", icon: Hourglass },
 	{ to: "/digest", label: "Digest", icon: Inbox },
@@ -157,6 +159,7 @@ function NavLink({
 		| "/today"
 		| "/review"
 		| "/review/week"
+		| "/reports"
 		| "/trends"
 		| "/ai-usage"
 		| "/urgent"

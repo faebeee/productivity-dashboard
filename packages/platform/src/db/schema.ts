@@ -1,4 +1,9 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+	integer,
+	sqliteTable,
+	text,
+	uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 /**
  * One row per connected integration (single-user app). The tokens are in the
@@ -141,3 +146,27 @@ export const marks = sqliteTable("marks", {
 	value: text("value").notNull(),
 	updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+/**
+ * Weekly reports, saved once per week and context (Friday afternoon) and
+ * never changed afterwards: triggers in the migration refuse UPDATE and
+ * DELETE, and the repository only inserts.
+ */
+export const weeklyReports = sqliteTable(
+	"weekly_reports",
+	{
+		id: text("id").primaryKey(),
+		/** The context it was made in (or ALL_CONTEXTS_ID). */
+		contextId: text("context_id").notNull(),
+		/** "YYYY-MM-DD" of the week's Monday. */
+		weekKey: text("week_key").notNull(),
+		weekFrom: integer("week_from", { mode: "timestamp_ms" }).notNull(),
+		weekTo: integer("week_to", { mode: "timestamp_ms" }).notNull(),
+		/** The report as versioned JSON, encrypted with SecretCipher. */
+		content: text("content").notNull(),
+		createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+	},
+	(t) => [
+		uniqueIndex("weekly_reports_context_week").on(t.contextId, t.weekKey),
+	],
+);

@@ -1,6 +1,4 @@
-import { minutesOfDay, preferences } from "@dashboard/platform/preferences";
 import { Button } from "@dashboard/ui/components/button";
-import { useQuery } from "@tanstack/react-query";
 import {
 	BarChart3,
 	Check,
@@ -10,37 +8,29 @@ import {
 	NotebookPen,
 	Sparkles,
 } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { Bars } from "#/components/charts/bars";
 import { Segmented } from "#/components/segmented/segmented";
-import { useSources } from "#/components/source-kit/source-context";
 import { QueryState } from "#/components/widget-kit/query-state";
 import { SourceErrors } from "#/components/widget-kit/source-errors";
-import { activityQueries } from "#/features/activity/queries";
 import {
 	AiSummaryActions,
 	AiSummaryBody,
 } from "#/features/ai-summary/components/ai-summary-parts";
 import { useAiSummary } from "#/features/ai-summary/use-ai-summary";
-import { todayQueries } from "#/features/today/queries";
-import { waitingQueries } from "#/features/waiting/queries";
 import type { StandupFormat } from "#/lib/standup";
 import { formatDuration } from "#/lib/time";
-import {
-	buildDailyReview,
-	collectProjects,
-} from "../daily-review/build-review";
 import { Card } from "../daily-review/review-card";
 import { summaryUserPrompt } from "../daily-review/summary-prompt";
-import { periodStats } from "../trends/period-stats";
 import {
-	dayBars,
 	statLines,
 	type WeekRange,
 	weeklyReport,
 	weeklySystemPrompt,
 	weekRange,
 } from "./build-week";
+import { ProjectList } from "./project-list";
+import { useWeekData } from "./use-week-data";
 
 const RANGES: { value: WeekRange; label: string }[] = [
 	{ value: "this_week", label: "This week" },
@@ -53,9 +43,6 @@ const FORMATS: { value: StandupFormat; label: string }[] = [
 	{ value: "plain", label: "Plain text" },
 ];
 
-/** Projects listed; the rest are summed up. */
-const PROJECT_LIMIT = 8;
-
 /**
  * Weekly review: your week in numbers, per day and per project, the
  * highlights, and a report to copy (or let the AI write) for a 1:1 or a
@@ -65,7 +52,6 @@ export function WeeklyReviewPage() {
 	const [range, setRange] = useState<WeekRange>("this_week");
 	const [format, setFormat] = useState<StandupFormat>("markdown");
 	const [copied, setCopied] = useState(false);
-	const prefs = useSyncExternalStore(preferences.subscribe, preferences.get);
 	// Fixed per range so the query keys stay stable while the page is open.
 	const { week, title, running } = useMemo(
 		() => weekRange(range, new Date()),
@@ -76,55 +62,8 @@ export function WeeklyReviewPage() {
 		[week],
 	);
 
-	const activity = useQuery(activityQueries.between(week.from, week.to));
-	const agenda = useQuery(todayQueries.agendaBetween(week.from, week.to));
-	const completed = useQuery(todayQueries.completedSince(week.from));
-	const todayList = useQuery({ ...todayQueries.list(), enabled: running });
-	const waiting = useQuery({ ...waitingQueries.all(), enabled: running });
-
-	const finished = useMemo(
-		() =>
-			(completed.data ?? []).filter(
-				(t) => t.doneAt && t.doneAt.getTime() < week.to.getTime(),
-			),
-		[completed.data, week],
-	);
-	const input = useMemo(
-		() => ({
-			activity: activity.data?.items ?? [],
-			completed: finished,
-			// Open items and blockers are about now: only for the running week.
-			openToday: running ? (todayList.data ?? []).filter((t) => !t.done) : [],
-			agenda: [],
-			waiting: running ? (waiting.data?.items ?? []) : [],
-			now,
-		}),
-		[activity.data, finished, todayList.data, waiting.data, running, now],
-	);
-	const review = useMemo(() => buildDailyReview(input), [input]);
-	const projects = useMemo(() => collectProjects(input), [input]);
-	const stats = useMemo(
-		() =>
-			periodStats({
-				activity: input.activity,
-				events: agenda.data?.items ?? [],
-				completed: finished,
-				from: week.from,
-				to: week.to,
-				now,
-				workday: {
-					start: minutesOfDay(prefs.workdayStart),
-					end: minutesOfDay(prefs.workdayEnd),
-				},
-			}),
-		[input.activity, agenda.data, finished, week, now, prefs],
-	);
-	const days = useMemo(
-		() => dayBars(input.activity, week, now),
-		[input.activity, week, now],
-	);
-
-	const loading = [activity, agenda, completed].some((q) => q.isPending);
+	const { activity, review, projects, stats, days, loading, errors } =
+		useWeekData({ week, now, running });
 	const report = weeklyReport({
 		title,
 		stats,
@@ -177,12 +116,7 @@ export function WeeklyReviewPage() {
 				<span className="text-xs text-muted-foreground">{title}</span>
 			</div>
 
-			<SourceErrors
-				errors={[
-					...(activity.data?.errors ?? []),
-					...(agenda.data?.errors ?? []),
-				]}
-			/>
+			<SourceErrors errors={errors} />
 
 			<div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
 				{tiles.map((tile) => (
@@ -278,58 +212,5 @@ export function WeeklyReviewPage() {
 				</div>
 			</div>
 		</div>
-	);
-}
-
-function ProjectList({
-	projects,
-}: {
-	projects: ReturnType<typeof collectProjects>;
-}) {
-	const sources = useSources();
-	if (projects.length === 0)
-		return (
-			<p className="text-sm text-muted-foreground">
-				No project activity this week.
-			</p>
-		);
-	const shown = projects.slice(0, PROJECT_LIMIT);
-	const rest = projects.slice(PROJECT_LIMIT);
-	const max = Math.max(...shown.map((p) => p.count));
-	return (
-		<ul className="space-y-1.5">
-			{shown.map((project) => (
-				<li key={project.name} className="text-sm">
-					<div className="flex items-center gap-2">
-						{project.sources.map((id) => {
-							const Icon = sources[id]?.icon;
-							return Icon ? (
-								<Icon
-									key={id}
-									aria-label={sources[id]?.name}
-									className="size-3.5 text-muted-foreground"
-								/>
-							) : null;
-						})}
-						<span className="min-w-0 flex-1 truncate">{project.name}</span>
-						<span className="text-xs text-muted-foreground tabular-nums">
-							{project.count}
-						</span>
-					</div>
-					<div className="mt-0.5 h-1 rounded-full bg-muted">
-						<div
-							className="h-1 rounded-full bg-primary/80"
-							style={{ width: `${(project.count / max) * 100}%` }}
-						/>
-					</div>
-				</li>
-			))}
-			{rest.length > 0 && (
-				<li className="text-xs text-muted-foreground">
-					and {rest.length} more ({rest.reduce((s, p) => s + p.count, 0)}{" "}
-					things)
-				</li>
-			)}
-		</ul>
 	);
 }

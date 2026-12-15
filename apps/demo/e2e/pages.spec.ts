@@ -5,6 +5,7 @@ const PAGES: [path: string, heading: string][] = [
 	["/live", "Live"],
 	["/review", "Daily review"],
 	["/review/week", "Weekly review"],
+	["/reports", "Reports"],
 	["/urgent", "Urgent"],
 	["/waiting", "Waiting"],
 	["/digest", "Digest"],
