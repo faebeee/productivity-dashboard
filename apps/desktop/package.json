@@ -1,6 +1,6 @@
 {
 	"name": "@dashboard/desktop",
-	"version": "0.6.1",
+	"version": "0.7.0",
 	"private": true,
 	"type": "module",
 	"description": "The Tauri desktop shell: native host adapter + the shared app.",
