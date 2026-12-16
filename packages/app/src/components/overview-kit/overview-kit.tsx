@@ -69,6 +69,8 @@ interface OverviewSectionProps<T> {
 	isEmpty?: (data: T) => boolean;
 	emptyMessage?: string;
 	className?: string;
+	/** Controls at the end of the header (e.g. paging). */
+	actions?: ReactNode;
 	children: (data: T) => ReactNode;
 }
 
@@ -80,6 +82,7 @@ export function OverviewSection<T>({
 	isEmpty,
 	emptyMessage,
 	className,
+	actions,
 	children,
 }: OverviewSectionProps<T>) {
 	return (
@@ -98,6 +101,7 @@ export function OverviewSection<T>({
 						{count(query.data)}
 					</Badge>
 				)}
+				{actions}
 			</header>
 			<div className="max-h-[28rem] min-h-32 overflow-y-auto px-3 py-1">
 				<QueryState query={query} isEmpty={isEmpty} emptyMessage={emptyMessage}>

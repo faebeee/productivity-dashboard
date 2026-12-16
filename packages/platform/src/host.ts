@@ -72,6 +72,9 @@ export type GitQuery =
 	| { kind: "last-commit" }
 	| { kind: "unpushed" }
 	| { kind: "recent-branches" }
+	| { kind: "user-email" }
+	| { kind: "recent-commits"; days: number }
+	| { kind: "local-only-commits" }
 	| { kind: "file-diff"; file: string; untracked: boolean };
 
 export interface GitOutput {

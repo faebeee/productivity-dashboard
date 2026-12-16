@@ -24,6 +24,8 @@ export const graphEventSchema = z.object({
 	isAllDay: z.boolean().nullish(),
 	isCancelled: z.boolean().nullish(),
 	isOrganizer: z.boolean().nullish(),
+	/** Set on each occurrence of a recurring meeting. */
+	seriesMasterId: z.string().nullish(),
 	start: dateTimeSchema,
 	end: dateTimeSchema,
 	location: z.object({ displayName: z.string().nullish() }).nullish(),

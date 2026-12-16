@@ -12,6 +12,7 @@ import {
 import { formatDuration } from "#/lib/time";
 import { absenceSpan } from "./clock";
 import { crewmeisterQueries } from "./queries";
+import { CrewmeisterWeekDays } from "./week-days";
 
 const STATE_LABELS: Record<string, string> = {
 	REQUESTED: "Requested",
@@ -76,6 +77,8 @@ export function CrewmeisterOverview() {
 					}
 				/>
 			</StatGrid>
+
+			<CrewmeisterWeekDays />
 
 			<OverviewSection
 				title="Upcoming absences"

@@ -21,6 +21,8 @@ export const googleEventSchema = z.object({
 	start: eventTimeSchema,
 	end: eventTimeSchema,
 	hangoutLink: z.string().optional(),
+	/** Set on each occurrence of a recurring event. */
+	recurringEventId: z.string().optional(),
 	conferenceData: z
 		.object({
 			entryPoints: z

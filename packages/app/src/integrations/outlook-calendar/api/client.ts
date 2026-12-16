@@ -15,6 +15,7 @@ const EVENT_FIELDS = [
 	"isAllDay",
 	"isCancelled",
 	"isOrganizer",
+	"seriesMasterId",
 	"start",
 	"end",
 	"location",

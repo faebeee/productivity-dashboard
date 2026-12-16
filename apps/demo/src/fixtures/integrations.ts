@@ -558,6 +558,8 @@ export const DEMO_CONNECTED = [
 	"gmail",
 	"google-calendar",
 	"uptimerobot",
+	"vercel",
+	"crewmeister",
 ] as const;
 
 export const integrationBackends: readonly IntegrationBackend[] = [
@@ -604,10 +606,10 @@ export const integrationBackends: readonly IntegrationBackend[] = [
 	outlookBackend,
 	outlookCalendarBackend,
 	sentryBackend,
-	vercelBackend,
+	// The real backends: the demo token vault answers their API requests.
 	crewmeisterBackend,
-	// The real backend: the demo token vault answers its API requests.
 	uptimeRobotBackend,
+	vercelBackend,
 ];
 
 export function getIntegrationBackend(

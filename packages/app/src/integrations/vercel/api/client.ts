@@ -49,11 +49,14 @@ export function createVercelApi(connection: string, fetch?: FetchFn) {
 			teamId: string | undefined,
 			projectId?: string,
 			limit = DEPLOYMENTS_PER_REQUEST,
+			/** Only deployments created after this (Unix ms). */
+			since?: number,
 		) =>
 			http.get("/v6/deployments", vercelDeploymentListSchema, {
 				teamId,
 				projectId,
 				limit,
+				since,
 			}),
 	};
 }

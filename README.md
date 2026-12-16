@@ -162,6 +162,13 @@ Reports are encrypted like the AI summaries. The format is versioned JSON (`pack
 
 Everything is computed on your computer from the same data as the Daily review: one activity request per source for the whole period and the calendars' events (only events know their length). GitHub and Jira searches read up to 5 pages of 100 per kind (usually one); when a kind reaches 500, the page says that counts may be low. GitHub keeps commit events for 90 days (300 events at most). Sent mail isn't shown: the mail sources report one short page of messages, not a count. The numbers are in `packages/app/src/app/trends/period-stats.ts`.
 
+Next to *Overview*, four sections look closer, over the same 4, 8 or 12 weeks. A source that isn't connected (or is turned off in the context) leaves its part out and says so.
+
+- **Calendar:** when your meetings are (minutes per weekday and hour, average week), your standing meetings and what each costs per week (grouped by the calendar's recurring series, else by a title that comes back at least three times), who you spend meeting time with (meetings of up to 12 people, declines left out), and how broken up your workdays are: focus blocks of an hour or more per week against free time lost in shorter gaps. Only meetings that already happened count; all-day events don't.
+- **Pull requests (GitHub):** opened → first review → merged, as medians and per week, PRs merged without anyone else's review, who reviews yours and whose you review, your review turnaround, and size (lines changed) against time to merge, as a scatter and by size bucket. It reads each PR and its reviews (two requests per PR, six at a time), so it looks at the newest 60 merged and 60 reviewed PRs and says when there were more.
+- **Delivery:** production deploys per week and the share that failed (Vercel, the projects you follow), median build time (standing in for lead time: Vercel doesn't know when code was written), new Sentry issues per week (first seen in the period), and UptimeRobot outages: downtime per week and the median time to recover.
+- **Rhythm:** when you commit (weekday × hour), from your pushed GitHub commits plus the commits in your Local repositories authored with their git email, each counted once, and the share outside your workday; tracked time per week from Crewmeister next to meeting and focus time (three charts, not one with two scales), how far over or under target you are, and commits that are only on this computer (on no remote branch), oldest first.
+
 ## AI usage
 
 **AI usage** (sidebar, `/ai-usage`) shows what your AI accounts used, read from each provider's own usage API. It counts everything an account did, from any app or key, not only this app's requests. It's independent of the AI provider the app's features use (Preferences → AI): its accounts have their own read-only keys and their own storage. Connect as many accounts as you like, including several of one provider (e.g. two Claude organizations), with **Connect account**; each key is checked by reading the usage once before it's saved. A card per account shows its periods, what's left of a plan, a chart per UTC day (cost, tokens or requests, whichever the provider reports) and the models. The *AI usage* dashboard widget lists today and the longest period per account.
@@ -256,6 +263,8 @@ A **down** monitor is an Urgent item (*right now*, "Down for 18 min", with Uptim
 ## Crewmeister time tracking
 
 **Today** starts with a line from Crewmeister: clocked in (since when), on a break, clocked out or not clocked in yet, today's hours against your target, and your overtime balance. It refreshes every minute. Two small dashboard widgets show the same at a glance: *Time tracking*, a counter of today's hours that ticks every second while you're clocked in, with progress toward your target, and *Overtime balance*, green when you're ahead and red when you're behind. The Crewmeister page adds this week's hours, your vacation days left (when Crewmeister reports them for your account) and your upcoming absences.
+
+*Day by day* on the Crewmeister page shows each day of the week: hours worked as a bar, your target as a tick on it, and the difference. Absences show by name (half days next to the hours), weekends only when you worked, and today says *so far* and isn't compared until it's over; the total compares only finished days. The arrows go back to earlier weeks.
 
 **Urgent** reminds you:
 
@@ -357,6 +366,7 @@ What's faked:
 
 - **Connected sources:** GitHub, Jira, Gmail and Google Calendar, with fixed sample data (PRs, issues, mail, a calendar from 12 weeks ago to next week, releases, activity). The other sources show as not connected. Each fixture replaces only the backend's data methods (`apps/demo/src/fixtures/integrations.ts`); everything above them (Urgent rules, Today, reviews, Trends, the ⌘K palette) is the real code.
 - **UptimeRobot** is connected too, but runs its real API client: the demo token vault answers `api.uptimerobot.com` requests with sample responses (`apps/demo/src/fixtures/uptimerobot.ts`), so the page and its widget work, one monitor is down and one is being confirmed.
+- **Vercel** and **Crewmeister** are connected the same way (`apps/demo/src/fixtures/crewmeister.ts`: clocked in since 8:50 with a lunch break, a vacation day two weeks ago and a week off after Christmas), and GitHub's pull request and review endpoints answer from samples for Trends (`apps/demo/src/fixtures/pr-and-deploys.ts`). The Local repositories answer git queries with made-up commits.
 - **AI:** a local Ollama is set as the AI provider and answers with canned text (`apps/demo/src/fixtures/http.ts`).
 - **AI usage:** a Claude, an Ollama Cloud and a Copilot account with generated usage.
 - **Desktop:** notifications appear in a panel at the bottom right (*Demo · N notifications*), where their buttons and clicks work as in the app. An update to 9.9.0 is always available, and installing it reloads the page.

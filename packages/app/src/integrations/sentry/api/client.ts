@@ -64,11 +64,12 @@ export function createSentryApi(connection: string, fetch?: FetchFn) {
 			org: { slug: string; apiUrl: string },
 			query: string,
 			sort: "date" | "freq" | "new" = "date",
+			limit = ISSUE_PAGE_SIZE,
 		) =>
 			http.get(
 				`${safeRegionUrl(org.apiUrl)}/api/0/organizations/${encodeURIComponent(org.slug)}/issues/`,
 				sentryIssueListSchema,
-				{ query, sort, limit: ISSUE_PAGE_SIZE, statsPeriod: "24h" },
+				{ query, sort, limit, statsPeriod: "24h" },
 			),
 	};
 }

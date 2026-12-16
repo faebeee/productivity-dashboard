@@ -11,11 +11,15 @@ import { todayQueries } from "#/features/today/queries";
 import { formatDuration } from "#/lib/time";
 import { lastWeeks } from "#/lib/weeks";
 import { buildTrends, summarizeMetric, type WeekTrend } from "./build-trends";
+import { CalendarSection } from "./calendar-section";
+import { DeliverySection } from "./delivery-section";
 import {
 	ACTIVITY_PAGE_LIMIT,
 	activityCapped,
 	type PeriodStats,
 } from "./period-stats";
+import { PrSection } from "./pr-section";
+import { RhythmSection } from "./rhythm-section";
 
 interface Metric {
 	key: string;
@@ -57,7 +61,17 @@ type Span = (typeof SPANS)[number];
  * small column chart, compared with your own average. Composes Activity,
  * the calendars and Today (hence `app/`).
  */
+const SECTIONS = [
+	{ value: "overview", label: "Overview" },
+	{ value: "calendar", label: "Calendar" },
+	{ value: "prs", label: "Pull requests" },
+	{ value: "delivery", label: "Delivery" },
+	{ value: "rhythm", label: "Rhythm" },
+] as const;
+type Section = (typeof SECTIONS)[number]["value"];
+
 export function TrendsPage() {
+	const [section, setSection] = useState<Section>("overview");
 	const [span, setSpan] = useState<Span>(8);
 	const [view, setView] = useState<"charts" | "table">("charts");
 	const prefs = useSyncExternalStore(preferences.subscribe, preferences.get);
@@ -71,6 +85,14 @@ export function TrendsPage() {
 	const agenda = useQuery(todayQueries.agendaBetween(from, to));
 	const completed = useQuery(todayQueries.completedSince(from));
 
+	const workday = useMemo(
+		() => ({
+			start: minutesOfDay(prefs.workdayStart),
+			end: minutesOfDay(prefs.workdayEnd),
+		}),
+		[prefs.workdayStart, prefs.workdayEnd],
+	);
+
 	const trends = useMemo(
 		() =>
 			activity.data && agenda.data && completed.data
@@ -79,13 +101,10 @@ export function TrendsPage() {
 						activity: activity.data.items,
 						events: agenda.data.items,
 						completed: completed.data,
-						workday: {
-							start: minutesOfDay(prefs.workdayStart),
-							end: minutesOfDay(prefs.workdayEnd),
-						},
+						workday,
 					})
 				: undefined,
-		[weeks, now, activity.data, agenda.data, completed.data, prefs],
+		[weeks, now, activity.data, agenda.data, completed.data, workday],
 	);
 	const errors = [
 		...(activity.data?.errors ?? []),
@@ -98,50 +117,84 @@ export function TrendsPage() {
 		<div className="space-y-4">
 			<div className="flex flex-wrap items-center gap-2">
 				<Segmented
+					label="Section"
+					options={[...SECTIONS]}
+					value={section}
+					onChange={setSection}
+				/>
+				<Segmented
 					label="Period"
 					options={SPANS.map((s) => ({ value: s, label: `${s} weeks` }))}
 					value={span}
 					onChange={setSpan}
 				/>
-				<Segmented
-					label="View"
-					options={[
-						{ value: "charts" as const, label: "Charts" },
-						{ value: "table" as const, label: "Table" },
-					]}
-					value={view}
-					onChange={setView}
-				/>
+				{section === "overview" && (
+					<Segmented
+						label="View"
+						options={[
+							{ value: "charts" as const, label: "Charts" },
+							{ value: "table" as const, label: "Table" },
+						]}
+						value={view}
+						onChange={setView}
+					/>
+				)}
 				<span className="text-xs text-muted-foreground">
-					Compared with your average of the weeks before. The current week is
-					drawn dashed: it isn't over yet.
+					{section === "overview" &&
+						"Compared with your average of the weeks before. "}
+					The current week is drawn dashed: it isn't over yet.
 				</span>
 			</div>
 
-			<SourceErrors errors={errors} />
-			{failed && <p className="text-sm text-destructive">{failed.message}</p>}
-			{capped && (
-				<p className="flex items-center gap-2 text-xs text-muted-foreground">
-					<Info className="size-3.5" />
-					Some counts reached a source's limit of {ACTIVITY_PAGE_LIMIT} results
-					for the period, so they may be low. A shorter period gives exact
-					numbers.
-				</p>
+			{section === "calendar" && (
+				<CalendarSection
+					events={agenda.data?.items}
+					weeks={weeks}
+					now={now}
+					workday={workday}
+				/>
 			)}
+			{section === "prs" && <PrSection weeks={weeks} now={now} />}
+			{section === "delivery" && <DeliverySection weeks={weeks} now={now} />}
+			{section === "rhythm" && (
+				<RhythmSection
+					weeks={weeks}
+					now={now}
+					activity={activity.data?.items}
+					trends={trends}
+					workday={workday}
+				/>
+			)}
+			{section === "overview" && (
+				<>
+					<SourceErrors errors={errors} />
+					{failed && (
+						<p className="text-sm text-destructive">{failed.message}</p>
+					)}
+					{capped && (
+						<p className="flex items-center gap-2 text-xs text-muted-foreground">
+							<Info className="size-3.5" />
+							Some counts reached a source's limit of {ACTIVITY_PAGE_LIMIT}{" "}
+							results for the period, so they may be low. A shorter period gives
+							exact numbers.
+						</p>
+					)}
 
-			{view === "table" && trends ? (
-				<TrendsTable trends={trends} />
-			) : (
-				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-					{METRICS.map((metric) => (
-						<MetricCard key={metric.key} metric={metric} trends={trends} />
-					))}
-				</div>
+					{view === "table" && trends ? (
+						<TrendsTable trends={trends} />
+					) : (
+						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+							{METRICS.map((metric) => (
+								<MetricCard key={metric.key} metric={metric} trends={trends} />
+							))}
+						</div>
+					)}
+					<p className="text-xs text-muted-foreground">
+						Meeting and focus time come from your calendars, the rest from your
+						connected tools and your Today list. Nothing leaves this computer.
+					</p>
+				</>
 			)}
-			<p className="text-xs text-muted-foreground">
-				Meeting and focus time come from your calendars, the rest from your
-				connected tools and your Today list. Nothing leaves this computer.
-			</p>
 		</div>
 	);
 }

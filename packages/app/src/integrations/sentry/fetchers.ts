@@ -17,3 +17,9 @@ export const fetchSentryEscalating = () =>
 
 export const fetchSentryRegressed = () =>
 	withIntegration(sentryBackend, (ctx) => sentryService(ctx).regressed());
+
+/** Issues first seen since `from` (Trends: delivery). */
+export const fetchSentryFirstSeenSince = (from: Date) =>
+	withIntegration(sentryBackend, (ctx) =>
+		sentryService(ctx).firstSeenSince(from),
+	);

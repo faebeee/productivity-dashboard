@@ -197,6 +197,34 @@ export function parseCommits(stdout: string): Commit[] {
 	}));
 }
 
+export interface AuthoredCommit {
+	hash: string;
+	at: Date;
+	email: string;
+	subject?: string;
+}
+
+/** `log --format=%H%x00%aI%x00%ae%x00` (recent commits). */
+export function parseAuthoredCommits(stdout: string): AuthoredCommit[] {
+	return nulRecords(stdout, 3).map(([hash = "", at = "", email = ""]) => ({
+		hash,
+		at: new Date(at),
+		email: email.toLowerCase(),
+	}));
+}
+
+/** `log --format=%H%x00%aI%x00%ae%x00%s%x00` (local-only commits). */
+export function parseLocalOnlyCommits(stdout: string): AuthoredCommit[] {
+	return nulRecords(stdout, 4).map(
+		([hash = "", at = "", email = "", subject = ""]) => ({
+			hash,
+			at: new Date(at),
+			email: email.toLowerCase(),
+			subject,
+		}),
+	);
+}
+
 export interface Branch {
 	name: string;
 	committedAt: Date;

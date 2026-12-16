@@ -29,6 +29,9 @@ const SENTRY_SORT: Record<Order, "date" | "new" | "freq"> = {
 	events: "freq",
 };
 
+/** New issues read per org for Trends (Sentry's maximum page). */
+const NEW_ISSUE_LIMIT = 100;
+
 /** Use-cases on top of the raw API, across all of your organizations. */
 export function createSentryService(
 	api: SentryApi,
@@ -53,6 +56,29 @@ export function createSentryService(
 		(await search(query, order)).map(toWorkItem);
 
 	return {
+		/**
+		 * Issues first seen since `from` in your projects, resolved or not
+		 * (Trends: new errors per week). Up to NEW_ISSUE_LIMIT per org.
+		 */
+		async firstSeenSince(
+			from: Date,
+		): Promise<{ issues: SentryIssueInOrg[]; capped: boolean }> {
+			const query = `firstSeen:>${from.toISOString()}`;
+			const perOrg = await settleLeniently(
+				orgs
+					.slice(0, ORG_LIMIT)
+					.map(async (org) =>
+						(await api.issues(org, query, "new", NEW_ISSUE_LIMIT)).map(
+							(issue) => ({ ...issue, orgSlug: org.slug }),
+						),
+					),
+			);
+			return {
+				issues: perOrg.flat(),
+				capped: perOrg.some((list) => list.length >= NEW_ISSUE_LIMIT),
+			};
+		},
+
 		/** Raw, for the urgent rules (they need substatus, level, assignee type). */
 		assignedIssues: () => search(SENTRY_QUERIES.assigned, "lastSeen"),
 

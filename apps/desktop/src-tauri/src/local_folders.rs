@@ -67,6 +67,13 @@ pub enum GitQuery {
     Unpushed,
     /// Local branches, most recently committed first.
     RecentBranches,
+    /// Your git identity (`user.email`), to tell your commits apart.
+    UserEmail,
+    /// Commits on any branch in the last `days` days (author email, time).
+    RecentCommits { days: u32 },
+    /// Commits on local branches that are on no remote branch: work only
+    /// this computer has.
+    LocalOnlyCommits,
     /// The diff of one changed file (relative path inside the repository).
     FileDiff {
         file: String,
@@ -289,6 +296,32 @@ fn git_args(query: &GitQuery) -> Result<Vec<String>, String> {
             "--format=%(refname:short)%00%(committerdate:iso-strict)%00%(upstream:track)%00",
             "refs/heads",
         ],
+        GitQuery::UserEmail => vec!["config", "--get", "user.email"],
+        GitQuery::RecentCommits { days } => {
+            if !(1..=400).contains(days) {
+                return Err("Invalid period.".into());
+            }
+            return Ok([
+                "log".to_string(),
+                "--all".into(),
+                "--no-merges".into(),
+                format!("--since={days}.days.ago"),
+                "-n".into(),
+                "5000".into(),
+                "--format=%H%x00%aI%x00%ae%x00".into(),
+            ]
+            .to_vec());
+        }
+        GitQuery::LocalOnlyCommits => vec![
+            "log",
+            "--branches",
+            "--not",
+            "--remotes",
+            "--no-merges",
+            "-n",
+            "500",
+            "--format=%H%x00%aI%x00%ae%x00%s%x00",
+        ],
         GitQuery::FileDiff { file, untracked } => {
             let file = safe_relative(file)?;
             let mut args: Vec<String> = if *untracked {
@@ -462,6 +495,17 @@ mod tests {
             untracked: true
         })
         .is_err());
+    }
+
+    #[test]
+    fn periods_are_bounded() {
+        assert!(git_args(&GitQuery::RecentCommits { days: 84 })
+            .unwrap()
+            .contains(&"--since=84.days.ago".to_string()));
+        assert!(git_args(&GitQuery::RecentCommits { days: 0 }).is_err());
+        assert!(git_args(&GitQuery::RecentCommits { days: 5000 }).is_err());
+        let q: GitQuery = serde_json::from_str(r#"{"kind":"recent-commits","days":28}"#).unwrap();
+        assert_eq!(q, GitQuery::RecentCommits { days: 28 });
     }
 
     #[test]

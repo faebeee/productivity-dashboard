@@ -10,6 +10,7 @@ import {
 	githubService,
 	githubWorkflowRunsService,
 } from "./integration";
+import { loadPrFlow } from "./pr-flow";
 
 /** Entry points for the UI. They run in-process and return a Result. */
 
@@ -53,3 +54,7 @@ export const fetchGitHubWorkflowRuns = () =>
 	withIntegration(githubBackend, (ctx) =>
 		githubWorkflowRunsService(ctx).list(),
 	);
+
+/** Your PRs' flow and the reviews you gave, for Trends. */
+export const fetchGitHubPrFlow = (from: Date, to: Date) =>
+	withIntegration(githubBackend, (ctx) => loadPrFlow(githubApi(ctx), from, to));

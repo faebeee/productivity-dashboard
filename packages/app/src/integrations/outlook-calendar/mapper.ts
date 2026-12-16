@@ -89,6 +89,7 @@ export function toCalendarEvent(
 		detailRef: eventDetailRef(calendarId, event.id),
 		location: event.location?.displayName?.trim() || undefined,
 		meetingUrl: meetingUrlOf(event),
+		seriesId: event.seriesMasterId ?? undefined,
 		isOrganizer,
 		response,
 		attendees: (event.attendees ?? [])

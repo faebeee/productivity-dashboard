@@ -4,6 +4,7 @@ import type {
 	LocalFolder,
 	LocalFolders,
 } from "@dashboard/platform/host";
+import { random } from "./random";
 
 /**
  * Made-up repositories for the Local page, answered in git's own machine
@@ -142,6 +143,35 @@ const fail = (stderr: string): GitOutput => ({
 	truncated: false,
 });
 
+const DEMO_EMAIL = "demo@example.com";
+
+/** Commits of the last `days` days: mostly workday hours, a few evenings. */
+function demoCommits(repo: string, days: number) {
+	let n = 0;
+	const next = () => random(`${repo}:${n++}`);
+	const commits: { hash: string; at: string }[] = [];
+	for (let d = 0; d < days; d++) {
+		const day = new Date();
+		day.setDate(day.getDate() - d);
+		const weekend = day.getDay() === 0 || day.getDay() === 6;
+		const count = Math.floor(next() * (weekend ? 1.3 : 4));
+		for (let i = 0; i < count; i++) {
+			const evening = next() < 0.12;
+			const hour = evening
+				? 19 + Math.floor(next() * 4)
+				: 9 + Math.floor(next() * 9);
+			const at = new Date(day);
+			at.setHours(hour, Math.floor(next() * 60), 0, 0);
+			if (at.getTime() > Date.now()) continue;
+			const hash = Array.from({ length: 40 }, () =>
+				Math.floor(next() * 16).toString(16),
+			).join("");
+			commits.push({ hash, at: at.toISOString() });
+		}
+	}
+	return commits;
+}
+
 function answer(repo: DemoRepo, query: GitQuery): GitOutput {
 	switch (query.kind) {
 		case "status":
@@ -183,6 +213,25 @@ function answer(repo: DemoRepo, query: GitQuery): GitOutput {
 						([name, days, track]) => `${name}\0${iso(days * 24)}\0${track}\0\n`,
 					)
 					.join(""),
+			);
+		case "user-email":
+			return ok(`${DEMO_EMAIL}\n`);
+		case "recent-commits":
+			return ok(
+				demoCommits(repo.name, query.days)
+					.map((c) => `${c.hash}\0${c.at}\0${DEMO_EMAIL}\0\n`)
+					.join(""),
+			);
+		case "local-only-commits":
+			return ok(
+				repo.upstream
+					? repo.unpushed
+							.map(
+								(s, i) =>
+									`${(0xa1b2c3d + i).toString(16)}\0${iso((i + 1) * 20)}\0${DEMO_EMAIL}\0${s}\0\n`,
+							)
+							.join("")
+					: "",
 			);
 		case "file-diff":
 			return ok(

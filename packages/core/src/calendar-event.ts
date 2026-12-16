@@ -20,6 +20,8 @@ export const calendarEventSchema = z.object({
 	detailRef: z.string().optional(),
 	/** Video call link (Meet, Zoom…). */
 	meetingUrl: z.string().optional(),
+	/** The recurring series it belongs to (standing meetings), if any. */
+	seriesId: z.string().optional(),
 	/** You organize it (vs. being invited). */
 	isOrganizer: z.boolean(),
 	/** Your RSVP when invited. */

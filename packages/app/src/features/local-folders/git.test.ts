@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+	parseAuthoredCommits,
 	parseBranches,
 	parseCommits,
 	parseDiff,
 	parseLastCommit,
+	parseLocalOnlyCommits,
 	parseNumstat,
 	parseStatus,
 	summarizeChanges,
@@ -193,6 +195,39 @@ describe("parseDiff", () => {
 			"context",
 			"remove",
 			"add",
+		]);
+	});
+});
+
+describe("authored commits", () => {
+	it("reads recent and local-only commits, emails lowercased", () => {
+		expect(
+			parseAuthoredCommits(
+				"abc\u00002026-12-07T10:00:00+01:00\u0000Me@Acme.io\u0000\ndef\u00002026-12-08T22:30:00+01:00\u0000me@acme.io\u0000\n",
+			),
+		).toEqual([
+			{
+				hash: "abc",
+				at: new Date("2026-12-07T09:00:00Z"),
+				email: "me@acme.io",
+			},
+			{
+				hash: "def",
+				at: new Date("2026-12-08T21:30:00Z"),
+				email: "me@acme.io",
+			},
+		]);
+		expect(
+			parseLocalOnlyCommits(
+				"abc\u00002026-12-07T10:00:00Z\u0000me@acme.io\u0000Fix it\u0000\n",
+			),
+		).toEqual([
+			{
+				hash: "abc",
+				at: new Date("2026-12-07T10:00:00Z"),
+				email: "me@acme.io",
+				subject: "Fix it",
+			},
 		]);
 	});
 });

@@ -4,9 +4,11 @@ import {
 	type TokenVault,
 	TokenVaultError,
 } from "@dashboard/platform/host";
+import { crewmeisterResponse } from "../fixtures/crewmeister";
 import { demoFetch } from "../fixtures/http";
 import { DEMO_CONNECTED, integrationBackends } from "../fixtures/integrations";
 import { createDemoLocalFolders } from "../fixtures/local-folders";
+import { githubResponse, vercelResponse } from "../fixtures/pr-and-deploys";
 import { uptimeRobotResponse } from "../fixtures/uptimerobot";
 import { createDemoUpdates } from "./demo-updates";
 import type { NotificationCenter } from "./notification-center";
@@ -38,9 +40,15 @@ const demoTokenVault: TokenVault = {
 	importTokens: async () => {},
 	fetch: async (_connection, input) => {
 		const url = new URL(String(input));
-		// UptimeRobot runs its real client on sample API responses.
-		const body =
-			url.host === "api.uptimerobot.com" ? uptimeRobotResponse(url) : undefined;
+		// UptimeRobot, Vercel, Crewmeister and GitHub's pull requests (Trends)
+		// run their real clients on sample API responses.
+		const answers: Record<string, (url: URL) => unknown> = {
+			"api.uptimerobot.com": uptimeRobotResponse,
+			"api.vercel.com": vercelResponse,
+			"api.github.com": githubResponse,
+			"api.crewmeister.com": crewmeisterResponse,
+		};
+		const body = answers[url.host]?.(url);
 		return body === undefined
 			? new Response(
 					JSON.stringify({ message: "No demo data for this request." }),

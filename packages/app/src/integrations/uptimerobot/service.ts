@@ -1,6 +1,7 @@
 import type { UptimeRobotApi } from "./api/client";
 import {
 	FEED_WINDOW_DAYS,
+	INCIDENT_LIMIT,
 	INCIDENT_WINDOW_DAYS,
 	MONITOR_PAGE_LIMIT,
 } from "./constants";
@@ -59,6 +60,22 @@ export function createUptimeRobotService(api: UptimeRobotApi) {
 			return data
 				.flatMap((i) => toIncident(i) ?? [])
 				.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+		},
+
+		/**
+		 * Incidents that started since `from` (Trends: time to recover),
+		 * newest first. One page: capped at INCIDENT_LIMIT.
+		 */
+		async incidentsSince(
+			from: Date,
+		): Promise<{ incidents: UptimeIncident[]; capped: boolean }> {
+			const { data } = await api.incidents(from);
+			return {
+				incidents: data
+					.flatMap((i) => toIncident(i) ?? [])
+					.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)),
+				capped: data.length >= INCIDENT_LIMIT,
+			};
 		},
 
 		/** Incidents recent enough to be news (Live, digest, My Work). */

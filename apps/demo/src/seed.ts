@@ -1,6 +1,7 @@
 import { DEFAULT_CONTEXT_ID } from "@dashboard/core/context";
 import { preferences } from "@dashboard/platform/preferences";
 import { getServices } from "@dashboard/platform/services";
+import { CREWMEISTER_DEMO_META } from "./fixtures/crewmeister";
 import { DEMO_CONNECTED } from "./fixtures/integrations";
 
 /**
@@ -19,8 +20,10 @@ export async function seedDemo(): Promise<void> {
 					? "demo-user"
 					: integrationId === "uptimerobot"
 						? "Demo User (Solo)"
-						: "demo@acme.example",
-			meta: {},
+						: integrationId === "vercel"
+							? "demo-user"
+							: "demo@acme.example",
+			meta: integrationId === "crewmeister" ? CREWMEISTER_DEMO_META : {},
 		});
 
 	const accounts: {

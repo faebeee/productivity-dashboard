@@ -87,9 +87,10 @@ export function createCrewmeisterApi(connection: string, fetch?: FetchFn) {
 			}),
 
 		/** Worked, target… time per day. */
-		durations: (who: CrewmeisterScope, range: DayRange) =>
+		durations: (who: CrewmeisterScope, range: DayRange, size?: number) =>
 			http.get(`${TIME}/durations`, crewmeisterDurationPageSchema, {
 				filter: crewmeisterFilter(scope(who), range),
+				size,
 			}),
 
 		/** Overtime balance at the end of each day. */

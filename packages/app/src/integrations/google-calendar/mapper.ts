@@ -55,6 +55,7 @@ export function toCalendarEvent(
 			event.conferenceData?.entryPoints.find(
 				(e) => e.entryPointType === "video",
 			)?.uri,
+		seriesId: event.recurringEventId,
 		isOrganizer,
 		response,
 		attendees: event.attendees

@@ -12,3 +12,9 @@ export const fetchUptimeIncidents = () =>
 	withIntegration(uptimeRobotBackend, (ctx) =>
 		uptimeRobotService(ctx).incidents(new Date()),
 	);
+
+/** Incidents since `from` (Trends: delivery). */
+export const fetchUptimeIncidentsSince = (from: Date) =>
+	withIntegration(uptimeRobotBackend, (ctx) =>
+		uptimeRobotService(ctx).incidentsSince(from),
+	);

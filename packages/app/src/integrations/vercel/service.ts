@@ -7,6 +7,9 @@ import {
 import { isActive, toDeployment, type VercelDeployment } from "./mapper";
 import { loadScopes, type ProjectRef } from "./projects";
 
+/** Deployments read per project for Trends (Vercel's maximum page). */
+const HISTORY_LIMIT = 100;
+
 export interface DeploymentsResult {
 	/** Queued or building, newest first. */
 	active: VercelDeployment[];
@@ -76,6 +79,42 @@ export function createVercelDeploymentsService(api: VercelApi) {
 				),
 				checked: ok.length,
 				skipped: settled.length - ok.length,
+			};
+		},
+
+		/**
+		 * Production deployments since `from` (Trends), newest first. Up to
+		 * HISTORY_LIMIT per project or account: enough for a quarter.
+		 */
+		async productionSince(
+			projects: readonly ProjectRef[],
+			from: Date,
+		): Promise<{ deployments: VercelDeployment[]; capped: boolean }> {
+			const since = from.getTime();
+			const requests =
+				projects.length > 0
+					? projects
+							.slice(0, DEPLOYMENT_PROJECT_LIMIT)
+							.map(
+								(p) => () =>
+									api.deployments(p.teamId, p.projectId, HISTORY_LIMIT, since),
+							)
+					: (await loadScopes(api)).map(
+							(scope) => () =>
+								api.deployments(scope.teamId, undefined, HISTORY_LIMIT, since),
+						);
+			const pages = await Promise.all(requests.map((r) => r()));
+			const deployments = [
+				...new Map(
+					pages
+						.flatMap((p) => p.deployments.map(toDeployment))
+						.filter((d) => d.isProduction)
+						.map((d) => [d.id, d]),
+				).values(),
+			].sort(newestFirst);
+			return {
+				deployments,
+				capped: pages.some((p) => p.deployments.length >= HISTORY_LIMIT),
 			};
 		},
 	};
